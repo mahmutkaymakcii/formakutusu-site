@@ -468,12 +468,12 @@ const salesPrices = [
 ];
 
 const salesDeliveredItems = [
-  ["/assets/references/ref-1.webp", "Forma Kutusu tarafından üretilen takım formaları"],
-  ["/assets/references/ref-4.webp", "Kırmızı takım formaları gerçek üretim örneği"],
-  ["/assets/references/ref-9.webp", "Siyah forma ve şort gerçek üretim örneği"],
-  ["/assets/references/ref-15.webp", "Siyah ve mavi takım formaları gerçek üretim örneği"],
-  ["/assets/references/ref-22.webp", "Teslim edilen takım formaları gerçek üretim örneği"],
-  ["/assets/references/ref-24.webp", "Teslim edilen forma ve şort takımı gerçek üretim örneği"],
+  ["/assets/references/uretim-kirmizi-hali-saha-takimi.webp", "Kırmızı beyaz özel tasarım halı saha formalarıyla takım fotoğrafı", 1200, 800],
+  ["/assets/references/uretim-mavi-siyah-cizgili-forma.webp", "Mavi siyah çizgili, isim numara baskılı takım formaları", 1200, 900],
+  ["/assets/references/uretim-beyaz-mavi-desenli-forma.webp", "Beyaz mavi desenli, isim numara baskılı süblimasyon forma", 900, 1200],
+  ["/assets/references/uretim-siyah-sari-futbol-takimi.webp", "Siyah sarı süblimasyon futbol formalarıyla sahada takım fotoğrafı", 1200, 900],
+  ["/assets/references/uretim-yesil-beyaz-cizgili-forma.webp", "Sponsor baskılı yeşil beyaz çizgili takım forması", 900, 1200],
+  ["/assets/references/uretim-lacivert-forma-sort-takimi.webp", "Numara baskılı lacivert beyaz forma ve şort takımı", 900, 1200],
 ];
 
 function modelsById(ids) {
@@ -521,13 +521,13 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
       <section class="sales-delivered" aria-labelledby="sales-delivered-title"><div class="container">
         <div class="section-intro"><p class="eyebrow">Teslim edilen takımlar</p><h2 id="sales-delivered-title">Tasarımdan sahaya.</h2><p>Forma Kutusu ile hazırlanıp teslim edilen gerçek takım formaları.</p></div>
         <div class="sales-delivered__grid">${salesDeliveredItems
-          .map(([src, alt]) => `<button class="sales-delivered__item" type="button" data-gallery-item="${src}" data-gallery-alt="${escapeHtml(alt)}"><img src="${src}" alt="${escapeHtml(alt)}" width="1000" height="700" loading="lazy"></button>`)
+          .map(([src, alt, width, height]) => `<button class="sales-delivered__item" type="button" data-gallery-item="${src}" data-gallery-alt="${escapeHtml(alt)}"><img src="${src}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" loading="lazy"></button>`)
           .join("")}</div>
         <p class="sales-delivered__more"><a href="${site.instagram}" target="_blank" rel="noopener noreferrer">Daha fazlası Instagram’da →</a></p>
       </div></section>
       <dialog class="gallery-dialog" data-gallery-dialog aria-label="Üretim görseli">
         <button type="button" class="dialog-close" data-dialog-close aria-label="Görseli kapat">×</button>
-        <img src="/assets/references/ref-1.webp" alt="" width="1000" height="700" data-gallery-image>
+        <img src="/assets/references/uretim-kirmizi-hali-saha-takimi.webp" alt="" width="1200" height="800" data-gallery-image>
         <p data-gallery-caption></p>
       </dialog>
       ${afterModels}
@@ -655,16 +655,16 @@ writePage("/", {
         ${sectionIntro("Gerçek üretimler", "Ekrandaki tasarımın sahadaki karşılığı.", "Yalnızca hâlihazırda yayınlanmış üretim görsellerini kullanıyoruz; müşteri adı veya özel sipariş verisi göstermiyoruz.")}
         <div class="production-grid">
           ${[
-            ["ref-1.webp", "Forma Kutusu tarafından üretilen yeşil takım formalarını giyen futbol takımı"],
-            ["ref-4.webp", "Kırmızı takım formalarıyla gerçek üretim örneği"],
-            ["ref-9.webp", "Siyah forma ve şort üretiminden gerçek ürünler"],
-            ["ref-15.webp", "Tamamlanan siyah ve mavi takım formaları"],
-            ["ref-22.webp", "Tamamlanan beyaz takım forması ve şortu"],
-            ["ref-24.webp", "Tamamlanan özel desenli takım formaları"],
+            ["uretim-kirmizi-hali-saha-takimi.webp", "Kırmızı beyaz özel tasarım halı saha formalarıyla takım fotoğrafı", 1200, 800],
+            ["uretim-mavi-siyah-cizgili-forma.webp", "Mavi siyah çizgili, isim numara baskılı takım formaları", 1200, 900],
+            ["uretim-beyaz-mavi-desenli-forma.webp", "Beyaz mavi desenli, isim numara baskılı süblimasyon forma", 900, 1200],
+            ["uretim-siyah-sari-futbol-takimi.webp", "Siyah sarı süblimasyon futbol formalarıyla sahada takım fotoğrafı", 1200, 900],
+            ["uretim-yesil-beyaz-cizgili-forma.webp", "Sponsor baskılı yeşil beyaz çizgili takım forması", 900, 1200],
+            ["uretim-lacivert-forma-sort-takimi.webp", "Numara baskılı lacivert beyaz forma ve şort takımı", 900, 1200],
           ]
             .map(
-              ([file, alt]) =>
-                `<button class="production-card" type="button" data-gallery-item="/assets/references/${file}" data-gallery-alt="${escapeHtml(alt)}"><img src="/assets/references/${file}" alt="${escapeHtml(alt)}" width="1000" height="700" loading="lazy"><span>Yakından gör</span></button>`,
+              ([file, alt, width, height]) =>
+                `<button class="production-card" type="button" data-gallery-item="/assets/references/${file}" data-gallery-alt="${escapeHtml(alt)}"><img src="/assets/references/${file}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" loading="lazy"><span>Yakından gör</span></button>`,
             )
             .join("")}
         </div>
@@ -681,7 +681,7 @@ writePage("/", {
 
     <dialog class="gallery-dialog" data-gallery-dialog aria-label="Üretim görseli">
       <button type="button" class="dialog-close" data-dialog-close aria-label="Görseli kapat">×</button>
-      <img src="/assets/references/ref-1.webp" alt="" width="1000" height="700" data-gallery-image>
+      <img src="/assets/references/uretim-kirmizi-hali-saha-takimi.webp" alt="" width="1200" height="800" data-gallery-image>
       <p data-gallery-caption></p>
     </dialog>`,
 });
@@ -1843,7 +1843,7 @@ writePage("/kumas-ve-uretim/", {
   ],
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Kumaş ve Üretim", path: "/kumas-ve-uretim/" }])}
-    ${innerHero({ eyebrow: "Üretim bilgisi", title: "Süblimasyon forma: kumaş, baskı ve üretim süreci.", copy: "Kumaş, baskı ve dikim kararlarını doğrulanmış güncel üretim bilgisiyle ele al. Teknik ayrıntıları sipariş görüşmesinde açıkça sor.", image: { src: "/assets/references/ref-9.webp", alt: "Siyah forma ve şort üretiminden gerçek ürünler", width: 1000, height: 700 } })}
+    ${innerHero({ eyebrow: "Üretim bilgisi", title: "Süblimasyon forma: kumaş, baskı ve üretim süreci.", copy: "Kumaş, baskı ve dikim kararlarını doğrulanmış güncel üretim bilgisiyle ele al. Teknik ayrıntıları sipariş görüşmesinde açıkça sor.", image: { src: "/assets/references/uretim-mavi-siyah-cizgili-forma.webp", alt: "Süblimasyon baskılı mavi siyah çizgili, isim numaralı takım formaları", width: 1200, height: 900 } })}
     <section class="feature-section"><div class="container">
       ${sectionIntro("Kontrol noktaları", "Üretime geçmeden önce dört doğrulama.", "Havalı teknik terimler yerine siparişini doğrudan etkileyen sorulara odaklan.")}
       <div class="feature-grid"><article><span>01</span><h3>Kullanım amacı</h3><p>Branş, maç veya antrenman kullanımı ve oyuncu profili.</p></article><article><span>02</span><h3>Kumaş seçimi</h3><p>Mevcut seçenekler ve uygunluk güncel üretim bilgisiyle teyit edilir.</p></article><article><span>03</span><h3>Tasarım onayı</h3><p>Renk, logo, isim ve numara üretimden önce kontrol edilir.</p></article><article><span>04</span><h3>Son liste</h3><p>Adet, beden ve oyuncu bilgileri tek dosyada kesinleştirilir.</p></article></div>
@@ -1935,7 +1935,7 @@ writePage("/hakkimizda/", {
   ],
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Hakkımızda", path: "/hakkimizda/" }])}
-    ${innerHero({ eyebrow: "Forma Kutusu", title: "Forma Kutusu: 2017’den beri takımlara özel forma üretimi.", copy: "Model seçimini, takım detaylarını, tasarım onayını ve üretim iletişimini tek anlaşılır süreçte birleştiriyoruz.", image: { src: "/assets/references/ref-15.webp", alt: "Forma Kutusu üretiminden tamamlanan siyah ve mavi takım formaları", width: 1000, height: 700 } })}
+    ${innerHero({ eyebrow: "Forma Kutusu", title: "Forma Kutusu: 2017’den beri takımlara özel forma üretimi.", copy: "Model seçimini, takım detaylarını, tasarım onayını ve üretim iletişimini tek anlaşılır süreçte birleştiriyoruz.", image: { src: "/assets/references/uretim-siyah-sari-futbol-takimi.webp", alt: "Forma Kutusu üretimi siyah sarı formalarıyla sahada futbol takımı", width: 1200, height: 900 } })}
     <section class="content-band"><div class="container content-band__grid"><div><p class="eyebrow">Hikâyemiz</p><h2>Nisan 2017'den bu yana takımlarla.</h2></div><p>Forma Kutusu, Nisan 2017'de İstanbul'da kuruldu. O günden bu yana takımlara özel forma tasarlıyoruz. Formalarımız kendi markamız NORA ile hazırlanıyor; model seçiminden tasarım onayına kadar her adımda takımınla birlikte çalışıyoruz.</p></div></section>
     <section class="feature-section"><div class="container">
       ${sectionIntro("Nasıl çalışıyoruz", "Her siparişte aynı dört ilke.", "Modelden teslimata kadar her adımı seninle birlikte netleştiriyoruz.")}
