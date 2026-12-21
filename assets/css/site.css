@@ -4820,3 +4820,14 @@ body .mobile-cta.is-off {
 .pricing-calculator__result p { color: var(--muted-strong); margin: .4rem 0; }
 @media (max-width: 48rem) { .pricing-calculator__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 26rem) { .pricing-calculator__fields { grid-template-columns: minmax(0, 1fr); } }
+
+/* Fiyat -> tasarım geçişi ve mevcut üretim galerisi. */
+.pricing-calculator__actions { display:flex; flex-wrap:wrap; gap:.75rem; }
+.pricing-calculator__actions a[hidden] { display:none !important; }
+.pricing-hero .button-row { margin-top:1.25rem; }
+#pricing-calc-title { scroll-margin-top:7rem; }
+.price-transfer-note { padding:.9rem 1rem; margin:0 0 1.2rem; border-left:3px solid var(--gold-bright); background:var(--surface-2); border-radius:.5rem; color:var(--text); }
+.production-examples__actions { margin-bottom:1.25rem; }
+.production-examples__grid figure { margin:0; min-width:0; }
+.production-examples__grid .sales-delivered__item { width:100%; }
+.production-examples__grid figcaption { font-size:.9rem; color:var(--muted-strong); line-height:1.4; margin:.6rem 0 1rem; }

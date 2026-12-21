@@ -528,7 +528,7 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
         <div class="sales-delivered__grid">${salesDeliveredItems
           .map(([src, alt, width, height]) => `<button class="sales-delivered__item" type="button" data-gallery-item="${src}" data-gallery-alt="${escapeHtml(alt)}"><img src="${src}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" loading="lazy"></button>`)
           .join("")}</div>
-        <p class="sales-delivered__more"><a href="${site.instagram}" target="_blank" rel="noopener noreferrer">Daha fazlası Instagram’da →</a></p>
+        <p class="sales-delivered__more"><a href="/uretim-ornekleri/">Üretim galerisini incele →</a></p>
       </div></section>
       <dialog class="gallery-dialog" data-gallery-dialog aria-label="Üretim görseli">
         <button type="button" class="dialog-close" data-dialog-close aria-label="Görseli kapat">×</button>
@@ -1805,6 +1805,7 @@ writePage("/nasil-siparis-verilir/", {
       </ol>
     </div></section>
     <section class="download-band"><div class="container download-band__inner"><div><p class="eyebrow">Hazırlık aracı</p><h2>Takım listesi şablonunu kullan.</h2><p>Dosya yalnızca cihazına indirilir; doldurduktan sonra WhatsApp görüşmesine kendin eklersin.</p></div><a class="button" href="/assets/templates/takim-listesi.csv" download>Şablonu İndir</a></div></section>
+    <section class="content-section"><div class="container"><h2>Onay öncesi üretim örneklerine bak</h2><p>Renk, isim, numara ve takım detaylarını mevcut galeriden incele.</p><a class="button button--ghost" href="/uretim-ornekleri/">Üretim örneklerini incele</a></div></section>
     ${finalCta("Hazırlık listen tamamsa siparişini başlatalım.")}`,
 });
 
@@ -1854,6 +1855,7 @@ writePage("/kumas-ve-uretim/", {
       <div class="feature-grid"><article><span>01</span><h3>Kullanım amacı</h3><p>Branş, maç veya antrenman kullanımı ve oyuncu profili.</p></article><article><span>02</span><h3>Kumaş seçimi</h3><p>Mevcut seçenekler ve uygunluk güncel üretim bilgisiyle teyit edilir.</p></article><article><span>03</span><h3>Tasarım onayı</h3><p>Renk, logo, isim ve numara üretimden önce kontrol edilir.</p></article><article><span>04</span><h3>Son liste</h3><p>Adet, beden ve oyuncu bilgileri tek dosyada kesinleştirilir.</p></article></div>
     </div></section>
     <section class="faq-section"><div class="container faq-section__grid">${sectionIntro("Teknik sorular", "Kumaş ve üretim hakkında", "Doğrulanamayan marka, sertifika veya garanti ifadeleri kullanmıyoruz.")}${faqBlock(productionFaq)}</div></section>
+    <section class="content-section"><div class="container"><h2>Forma baskı örnekleri</h2><p>Renk, arma, isim ve numara yerleşimleri için mevcut üretim galerisini incele.</p><a class="button button--ghost" href="/uretim-ornekleri/">Galeriyi gör</a></div></section>
     ${finalCta()}`,
 });
 
@@ -1905,7 +1907,7 @@ writePage("/teklif/", {
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Fiyatlar", path: "/teklif/" }])}
     <section class="pricing-hero"><div class="container pricing-hero__grid">
-      <div><p class="eyebrow">Şeffaf fiyatlandırma</p><h1>Özel tasarım forma fiyatları</h1><p class="lead">Futbol, halı saha, basketbol ve voleybol takımları için özel tasarım forma fiyatları. Forma Kutusu ve NORA güvencesiyle fiyatları incele, siparişini doğrudan WhatsApp üzerinden başlat.</p></div>    </div></section>
+      <div><p class="eyebrow">Şeffaf fiyatlandırma</p><h1>Özel tasarım forma fiyatları</h1><p class="lead">Futbol, halı saha, basketbol ve voleybol takımları için özel tasarım forma fiyatları. Forma Kutusu ve NORA güvencesiyle fiyatları incele, siparişini doğrudan WhatsApp üzerinden başlat.</p><div class="button-row"><a class="button" href="#pricing-calc-title">Takım fiyatını hesapla ↓</a><a class="button button--ghost" href="/uretim-ornekleri/">Üretim örneklerini gör</a></div></div>    </div></section>
     <section class="pricing-section" id="fiyatlar"><div class="container">
       <div class="pricing-grid pricing-grid--six" aria-label="Özel tasarım forma fiyatları">
         <article class="price-card"><p>TEK ÜST FORMA</p><strong>${tl(COMMERCE.shirt)}</strong></article>
@@ -1927,7 +1929,7 @@ writePage("/teklif/", {
             <label data-price-keeper>Uzun kollu kaleci adedi<input name="keepers" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
           </div>
           <div class="pricing-calculator__result" role="status" aria-live="polite"><span>Tahmini toplam</span><strong data-price-result>—</strong><p data-price-details></p><p>Kargo hariç. Kesin fiyat sipariş görüşmesinde teyit edilir.</p></div>
-          <a class="button" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a>
+          <div class="button-row pricing-calculator__actions"><a class="button" data-price-design hidden>Bu paketle tasarla</a><a class="button button--ghost" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a></div>
           <noscript>Hesaplayıcı için JavaScript gerekir. Yukarıdaki fiyatları inceleyebilirsin.</noscript>
         </form>
       </section>
@@ -1941,6 +1943,34 @@ writePage("/teklif/", {
       <div class="section-intro"><p class="eyebrow">Fiyat soruları</p><h2>Forma fiyatları hakkında sık sorulanlar</h2><p>Burada olmayan sorular için WhatsApp’tan yazabilirsin.</p></div>
       <div class="faq-list">${pricingFaq.map(([q, a], i) => `<details${i === 0 ? " open" : ""}><summary>${escapeHtml(q)}</summary><div><p>${escapeHtml(a)}</p></div></details>`).join("")}</div>
     </div></section>`,
+});
+
+writePage("/uretim-ornekleri/", {
+  title: "Forma Üretim Örnekleri ve Tasarım Onayı",
+  description: "Forma Kutusu galerisinde takım formaları, isim ve numara baskıları, renk ve forma-şort örneklerini inceleyin. Siparişten önce tasarım onayı için kontrol listesi.",
+  pageClass: "content-page production-examples",
+  schemas: [breadcrumbSchema([{name:"Ana Sayfa",path:"/"},{name:"Üretim Örnekleri",path:"/uretim-ornekleri/"}])],
+  body: `
+    ${breadcrumbs([{name:"Ana Sayfa",path:"/"},{name:"Üretim Örnekleri",path:"/uretim-ornekleri/"}])}
+    ${innerHero({eyebrow:"Forma Kutusu",title:"Forma üretim örnekleri",copy:"Takım formalarında renk uyumu, isim ve numara baskısı ile arma ve sponsor yerleşimlerini galeride incele."})}
+    <section class="sales-delivered"><div class="container">
+      <div class="button-row production-examples__actions"><a class="button" href="/forma-tasarla/">Kendi formanı tasarla</a><a class="button button--ghost" href="/teklif/#pricing-calc-title">Takım fiyatını hesapla</a></div>
+      <div class="sales-delivered__grid production-examples__grid">
+        ${salesDeliveredItems.map(([src,alt,width,height])=>`<figure><button class="sales-delivered__item" type="button" aria-label="${escapeHtml(alt)} – büyüt" data-gallery-item="${src}" data-gallery-alt="${escapeHtml(alt)}"><img src="${src}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" loading="lazy"></button><figcaption>${escapeHtml(alt)}</figcaption></figure>`).join("")}
+      </div>
+      <p>Görseller, sitenin mevcut üretim galerisinden seçilmiştir. Kendi siparişinde renk, kalıp ve baskı görünümü tasarım onayı aşamasında netleştirilir.</p>
+      <a href="${site.instagram}" target="_blank" rel="noopener noreferrer">Instagram'da daha fazlasını gör →</a>
+    </div></section>
+    <dialog class="gallery-dialog" data-gallery-dialog aria-label="Üretim görseli">
+      <button type="button" class="dialog-close" data-dialog-close aria-label="Görseli kapat">×</button>
+      <img src="/assets/references/uretim-kirmizi-hali-saha-takimi.webp" alt="" width="1200" height="800" data-gallery-image loading="lazy">
+      <p data-gallery-caption></p>
+    </dialog>
+    <section class="content-section"><div class="container content-columns">
+      <article><h2>Tasarım onayından önce kontrol et</h2><ul class="check-list"><li>Ön ve arka tasarım, takım renkleri ve yaka tipi.</li><li>Arma ve sponsorların yerleşimi, yazım hataları.</li><li>Oyuncu isimleri, forma numaraları ve beden dağılımı.</li><li>Şort, çorap ve kaleci ürünü kapsamı.</li></ul></article>
+      <aside class="info-card"><h2>Üretim ve teslimat</h2><p>İmalat süresi tasarım onayından sonra 5–7 iş günüdür. Kargo süresi ayrıca eklenir; kesin tutar ve özel tarih istekleri görüşmede teyit edilir.</p><p><a href="/nasil-siparis-verilir/">Sipariş sürecini incele →</a></p><p><a href="/kumas-ve-uretim/">Kumaş ve üretim bilgileri →</a></p></aside>
+    </div></section>
+    ${finalCta("Takımının formasını birlikte hazırlayalım.")}`,
 });
 
 writePage("/hakkimizda/", {
