@@ -1,5 +1,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { COMMERCE } = require("../assets/js/site.js");
+const tl = n => `${n.toLocaleString("tr-TR")}₺`;
+const kitPrice = COMMERCE.shirt + COMMERCE.shorts;
+const fullPrice = kitPrice + COMMERCE.socks;
 
 const root = path.resolve(__dirname, "..");
 const models = JSON.parse(
@@ -22,7 +26,7 @@ const site = {
   hoursDisplay: "Hafta içi 09:00–18:00",
   foundingDate: "2017-04",
   // Model sayfalarındaki Offer şeması: tek üst forma fiyatı (TRY).
-  priceFrom: 300,
+  priceFrom: COMMERCE.shirt,
 };
 
 const routes = [];
@@ -460,11 +464,11 @@ function finalCta(title = "Takımına yakışan formayı birlikte hazırlayalım
 // → teslim edilen takımlar → [ekstra] → "Devamını oku" SEO metni → SSS → son çağrı.
 // Mobilde sabit WhatsApp çubuğu pageShell({ mobileCta: "whatsapp" }) ile gelir.
 const salesPrices = [
-  ["Forma", "300₺", "Tek üst forma"],
-  ["Forma + Şort", "450₺", "En çok tercih edilen"],
-  ["Forma + Şort + Çorap", "500₺", "Komple takım"],
-  ["Tek Şort", "150₺", "Ayrı şort siparişi", "extra"],
-  ["Çorap", "50₺", "Ayrı çorap siparişi", "extra"],
+  ["Forma", tl(COMMERCE.shirt), "Tek üst forma"],
+  ["Forma + Şort", tl(kitPrice), "En çok tercih edilen"],
+  ["Forma + Şort + Çorap", tl(fullPrice), "Komple takım"],
+  ["Tek Şort", tl(COMMERCE.shorts), "Ayrı şort siparişi", "extra"],
+  ["Çorap", tl(COMMERCE.socks), "Ayrı çorap siparişi", "extra"],
 ];
 
 const salesDeliveredItems = [
@@ -1879,8 +1883,8 @@ writePage("/sik-sorulan-sorular/", {
 });
 
 const pricingFaq = [
-  ["Minimum kaç adet forma sipariş edebilirim?", "Üretim en az 5 adet ile başlar. Tüm fiyatlar adet başınadır; takımın kadrosu kadar sipariş verebilirsin."],
-  ["Kaleci forması fiyatı farklı mı?", "Kaleci forması uzun kollu hazırlanır ve kaleci başına 50₺ fiyat farkı eklenir."],
+  ["Minimum kaç adet forma sipariş edebilirim?", `Üretim en az ${COMMERCE.minQty} adet ile başlar. Tüm fiyatlar adet başınadır; takımın kadrosu kadar sipariş verebilirsin.`],
+  ["Kaleci forması fiyatı farklı mı?", `Kaleci forması uzun kollu hazırlanır ve kaleci başına ${tl(COMMERCE.goalkeeper)} fiyat farkı eklenir.`],
   ["Tasarım için ayrıca ücret ödüyor muyum?", "Hayır. Tasarım desteği ücretsizdir; hazırlanan görseli onaylamadan üretime geçilmez."],
   ["Kargo ücreti fiyata dahil mi?", "Hayır. Sipariş Türkiye geneline kargoyla gönderilir ve kargo ücreti alıcıya aittir."],
   ["Sipariş ne kadar sürede hazır olur?", "İmalat, tasarım onayından sonra 5–7 iş günü sürer; kargo süresi buna dahil değildir."],
@@ -1903,17 +1907,32 @@ writePage("/teklif/", {
       <div><p class="eyebrow">Şeffaf fiyatlandırma</p><h1>Özel tasarım forma fiyatları</h1><p class="lead">Futbol, halı saha, basketbol ve voleybol takımları için özel tasarım forma fiyatları. Forma Kutusu ve NORA güvencesiyle fiyatları incele, siparişini doğrudan WhatsApp üzerinden başlat.</p></div>    </div></section>
     <section class="pricing-section" id="fiyatlar"><div class="container">
       <div class="pricing-grid pricing-grid--six" aria-label="Özel tasarım forma fiyatları">
-        <article class="price-card"><p>TEK ÜST FORMA</p><strong>300₺</strong></article>
-        <article class="price-card"><p>FORMA + ŞORT</p><strong>450₺</strong></article>
-        <article class="price-card"><p>FORMA + ŞORT + ÇORAP</p><strong>500₺</strong></article>
-        <article class="price-card"><p>TEK ŞORT</p><strong>150₺</strong></article>
-        <article class="price-card"><p>ÇORAP</p><strong>50₺</strong></article>
-        <article class="price-card"><p>KALECİ FARKI</p><strong>+50₺</strong></article>
+        <article class="price-card"><p>TEK ÜST FORMA</p><strong>${tl(COMMERCE.shirt)}</strong></article>
+        <article class="price-card"><p>FORMA + ŞORT</p><strong>${tl(kitPrice)}</strong></article>
+        <article class="price-card"><p>FORMA + ŞORT + ÇORAP</p><strong>${tl(fullPrice)}</strong></article>
+        <article class="price-card"><p>TEK ŞORT</p><strong>${tl(COMMERCE.shorts)}</strong></article>
+        <article class="price-card"><p>ÇORAP</p><strong>${tl(COMMERCE.socks)}</strong></article>
+        <article class="price-card"><p>KALECİ FARKI</p><strong>${'+'+tl(COMMERCE.goalkeeper)}</strong></article>
       </div>
-      <div class="pricing-notes"><p>Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta.</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
+      <div class="pricing-notes"><p>Kaleciler için ${tl(COMMERCE.goalkeeper)} uzun kollu fiyat farkı bulunmakta.</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
+
+      <section class="pricing-calculator" aria-labelledby="pricing-calc-title">
+        <div><h2 id="pricing-calc-title">Takım fiyatını hesapla</h2><p>Oyuncu sayısını ve paketi seç.</p></div>
+        <form data-price-calculator>
+          <div class="pricing-calculator__fields">
+            <label>Branş<select name="sport"><option value="futbol">Futbol / Halı saha</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
+            <label>Paket<select name="package"><option value="ust">Tek üst forma</option><option value="takim" selected>Forma + şort</option><option value="komple">Forma + şort + çorap</option></select></label>
+            <label>Oyuncu / forma adedi<input name="qty" type="number" min="${COMMERCE.minQty}" max="${COMMERCE.maxQty}" step="1" value="10" inputmode="numeric" required></label>
+            <label data-price-keeper>Uzun kollu kaleci adedi<input name="keepers" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
+          </div>
+          <div class="pricing-calculator__result" role="status" aria-live="polite"><span>Tahmini toplam</span><strong data-price-result>—</strong><p data-price-details></p><p>Kargo hariç. Kesin fiyat sipariş görüşmesinde teyit edilir.</p></div>
+          <a class="button" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a>
+          <noscript>Hesaplayıcı için JavaScript gerekir. Yukarıdaki fiyatları inceleyebilirsin.</noscript>
+        </form>
+      </section>
       <div class="pricing-details">
         <article><h2>Forma fiyatına neler dahil?</h2><p>Fiyatlar adet başınadır ve takımına özel hazırlanan süblimasyon baskılı forma içindir. Tasarım desteği ücretsizdir: seçtiğin modelin renkleri takımına göre düzenlenir; arma, sponsor, isim ve numara tasarım aşamasında formaya yerleştirilir. Üretim, hazırlanan görseli onaylamandan sonra başlar.</p><p>Futbol, halı saha, basketbol ve voleybol formalarında aynı fiyatlar geçerlidir. Forma + şort takımında şort, formayla aynı tasarım dilinde hazırlanır.</p></article>
-        <article><h2>Takım için örnek hesap</h2><p>Toplam tutar adet, ürün kapsamı ve kaleci sayısına göre hesaplanır:</p><ul class="check-list"><li>10 forma + şort: 10 × 450₺ = 4.500₺</li><li>10 forma + şort + çorap: 10 × 500₺ = 5.000₺</li><li>10 forma + şort, 1’i kaleci: 4.500₺ + 50₺ = 4.550₺</li><li>5 tek üst forma: 5 × 300₺ = 1.500₺</li><li>Formaya ek 5 şort: 5 × 150₺ = 750₺</li><li>10 çift çorap: 10 × 50₺ = 500₺</li></ul><p>Sipariş formunda adedi ve kapsamı seçtiğinde toplam tutar otomatik hesaplanır; kesin tutar sipariş görüşmesinde teyit edilir.</p></article>
+        <article><h2>Takım için örnek hesap</h2><p>Toplam tutar adet, ürün kapsamı ve kaleci sayısına göre hesaplanır:</p><ul class="check-list"><li>10 forma + şort: 10 × ${tl(kitPrice)} = ${tl(10*kitPrice)}</li><li>10 forma + şort + çorap: 10 × ${tl(fullPrice)} = ${tl(10*fullPrice)}</li><li>10 forma + şort, 1’i kaleci: ${tl(10*kitPrice)} + ${tl(COMMERCE.goalkeeper)} = ${tl(10*kitPrice+COMMERCE.goalkeeper)}</li><li>5 tek üst forma: 5 × ${tl(COMMERCE.shirt)} = ${tl(5*COMMERCE.shirt)}</li><li>Formaya ek 5 şort: 5 × ${tl(COMMERCE.shorts)} = ${tl(5*COMMERCE.shorts)}</li><li>10 çift çorap: 10 × ${tl(COMMERCE.socks)} = ${tl(10*COMMERCE.socks)}</li></ul><p>Sipariş formunda adedi ve kapsamı seçtiğinde toplam tutar otomatik hesaplanır; kesin tutar sipariş görüşmesinde teyit edilir.</p></article>
       </div>
       <div class="pricing-order"><div><p class="eyebrow">Sipariş</p><h2>Modelini seç, siparişini WhatsApp’tan başlat.</h2><p>Model kodunu, adedi, takım renklerini ve varsa oyuncu listesini mesajına ekleyebilirsin.</p></div><a class="button" href="${whatsappUrl("Merhaba, takımımız için özel tasarım forma siparişi vermek istiyorum.")}" target="_blank" rel="noopener noreferrer">WhatsApp’tan Sipariş Ver</a></div>
     </div></section>
@@ -2272,3 +2291,4 @@ fs.writeFileSync(
 );
 
 console.log(`Built ${routes.length} pages and ${redirects.length} redirects.`);
+

@@ -4806,3 +4806,17 @@ body .mobile-cta.is-off {
 .order-bulk-roster p,.order-bulk-roster li{font-size:.9rem;line-height:1.6;margin:8px 0}
 .order-bulk-roster textarea{display:block;width:100%;min-height:110px;font:inherit;box-sizing:border-box}
 .order-bulk-roster .button-row{margin-top:12px;flex-wrap:wrap}
+
+
+/* Fiyat ön hesaplama */
+.pricing-calculator { margin: 1.5rem 0; padding: clamp(1rem, 3vw, 2rem); background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
+.pricing-calculator h2 { margin: 0 0 .4rem; }
+.pricing-calculator__fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+.pricing-calculator label { display: grid; gap: .4rem; font-weight: 600; min-width: 0; }
+.pricing-calculator label[hidden], .pricing-calculator a[hidden] { display: none !important; }
+.pricing-calculator select, .pricing-calculator input { width: 100%; min-width: 0; min-height: 3rem; padding: .65rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: .5rem; font: inherit; }
+.pricing-calculator__result { padding: 1rem 0; border-top: 1px solid var(--line); }
+.pricing-calculator__result strong { display: block; color: var(--gold-bright); font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.pricing-calculator__result p { color: var(--muted-strong); margin: .4rem 0; }
+@media (max-width: 48rem) { .pricing-calculator__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 26rem) { .pricing-calculator__fields { grid-template-columns: minmax(0, 1fr); } }

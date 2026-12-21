@@ -32,7 +32,7 @@ jobs:
           node --check tools/audit-site.cjs
           node --check tools/audit-link-graph.cjs
           node --check assets/js/site.js
-          node --test tools/roster-import.test.cjs
+          node --test tools/roster-import.test.cjs tools/commerce.test.cjs
 
       - name: Build and normalize site
         run: |
@@ -65,3 +65,4 @@ jobs:
 
       - name: Verify repository is reproducible
         run: git diff --exit-code
+

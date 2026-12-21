@@ -114,6 +114,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <article class="price-card"><p>KALECİ FARKI</p><strong>+50₺</strong></article>
       </div>
       <div class="pricing-notes"><p>Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta.</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
+
+      <section class="pricing-calculator" aria-labelledby="pricing-calc-title">
+        <div><h2 id="pricing-calc-title">Takım fiyatını hesapla</h2><p>Oyuncu sayısını ve paketi seç.</p></div>
+        <form data-price-calculator>
+          <div class="pricing-calculator__fields">
+            <label>Branş<select name="sport"><option value="futbol">Futbol / Halı saha</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
+            <label>Paket<select name="package"><option value="ust">Tek üst forma</option><option value="takim" selected>Forma + şort</option><option value="komple">Forma + şort + çorap</option></select></label>
+            <label>Oyuncu / forma adedi<input name="qty" type="number" min="5" max="60" step="1" value="10" inputmode="numeric" required></label>
+            <label data-price-keeper>Uzun kollu kaleci adedi<input name="keepers" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
+          </div>
+          <div class="pricing-calculator__result" role="status" aria-live="polite"><span>Tahmini toplam</span><strong data-price-result>—</strong><p data-price-details></p><p>Kargo hariç. Kesin fiyat sipariş görüşmesinde teyit edilir.</p></div>
+          <a class="button" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a>
+          <noscript>Hesaplayıcı için JavaScript gerekir. Yukarıdaki fiyatları inceleyebilirsin.</noscript>
+        </form>
+      </section>
       <div class="pricing-details">
         <article><h2>Forma fiyatına neler dahil?</h2><p>Fiyatlar adet başınadır ve takımına özel hazırlanan süblimasyon baskılı forma içindir. Tasarım desteği ücretsizdir: seçtiğin modelin renkleri takımına göre düzenlenir; arma, sponsor, isim ve numara tasarım aşamasında formaya yerleştirilir. Üretim, hazırlanan görseli onaylamandan sonra başlar.</p><p>Futbol, halı saha, basketbol ve voleybol formalarında aynı fiyatlar geçerlidir. Forma + şort takımında şort, formayla aynı tasarım dilinde hazırlanır.</p></article>
         <article><h2>Takım için örnek hesap</h2><p>Toplam tutar adet, ürün kapsamı ve kaleci sayısına göre hesaplanır:</p><ul class="check-list"><li>10 forma + şort: 10 × 450₺ = 4.500₺</li><li>10 forma + şort + çorap: 10 × 500₺ = 5.000₺</li><li>10 forma + şort, 1’i kaleci: 4.500₺ + 50₺ = 4.550₺</li><li>5 tek üst forma: 5 × 300₺ = 1.500₺</li><li>Formaya ek 5 şort: 5 × 150₺ = 750₺</li><li>10 çift çorap: 10 × 50₺ = 500₺</li></ul><p>Sipariş formunda adedi ve kapsamı seçtiğinde toplam tutar otomatik hesaplanır; kesin tutar sipariş görüşmesinde teyit edilir.</p></article>
