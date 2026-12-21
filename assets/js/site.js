@@ -173,6 +173,44 @@
     });
   }
 
+  // A conservative, local-only parser. Never guesses which of two numeric fields is a size.
+  function parseRoster(text, sizes, max = 60, nameMax=32) {
+    const rows=[], errors=[], warnings=[];
+    const normalizeSize = value => {
+      const s=value.toUpperCase().replace(/\s/g,'').replace(/^(XXL|2XLARGE)$/,'2XL').replace(/^(XXXL|3XLARGE)$/,'3XL').replace(/^(XXXXL|4XLARGE)$/,'4XL').replace(/^MEDIUM$/,'M').replace(/^LARGE$/,'L').replace(/^SMALL$/,'S');
+      return sizes.includes(s)?s:null;
+    };
+    const isNum = s => /^\d{1,3}$/.test(s);
+    const lines=String(text??'').split(/\r?\n/).map((line,i)=>({line:line.trim(),i:i+1})).filter(x=>x.line);
+    if (!lines.length) return {rows,errors:['En az bir oyuncu satırı yaz.'],warnings};
+    if (lines.length>max) return {rows,errors:[`En fazla ${max} oyuncu eklenebilir.`],warnings};
+    for (const {line,i} of lines) {
+      let parts=line.includes(';')?line.split(';'):line.includes('\t')?line.split('\t'):line.includes(' - ')?line.split(/\s+-\s+/):null;
+      let name, number, size, keeper=false;
+      if (parts) {
+        parts=parts.map(s=>s.trim());
+        if(parts.length===4){keeper=/^(kaleci|k)$/i.test(parts[3]);if(!keeper){errors.push(`${i}. satır: son alan yalnızca Kaleci olabilir.`);continue;}}
+        if(parts.length<3||parts.length>4){errors.push(`${i}. satır: İsim; Numara; Beden biçimini kullan.`);continue;}
+        [name,number,size]=parts;size=normalizeSize(size);
+      } else {
+        const tokens=line.replace(/(?:\s+)(kaleci)$/i,(_,v)=>{keeper=true;return ''}).trim().split(/\s+/);
+        const a=tokens.at(-2)||'',b=tokens.at(-1)||'';
+        const direct=isNum(a)&&normalizeSize(b), reversed=isNum(b)&&normalizeSize(a);
+        if(direct&&reversed){errors.push(`${i}. satır: iki sayısal alan belirsiz. İsim; Numara; Beden biçimini kullan.`);continue;}
+        if(direct){number=a;size=direct;}else if(reversed){number=b;size=reversed;}
+        name=tokens.slice(0,-2).join(' ');
+      }
+      if(!name||name.length>nameMax||/[\u0000-\u001f]/.test(name)||!isNum(number||'')||!size){
+        errors.push(`${i}. satır: isim, 1–3 basamaklı numara ve geçerli beden gerekli.`);continue;
+      }
+      rows.push({name:name.toLocaleUpperCase('tr-TR'),number,size,keeper});
+    }
+    const groups=new Map();
+    for(const row of rows){const number=String(Number(row.number));groups.set(number,(groups.get(number)||0)+1);}
+    for(const [number,count] of groups)if(count>1)warnings.push(`Numara ${number}: ${count} oyuncuda kullanılmış. Kontrol et.`);
+    return {rows,errors,warnings};
+  }
+  
   function initOrderForm() {
     const form = document.querySelector("[data-order-form]");
     if (!form) return;
@@ -697,6 +735,64 @@
         renumber();
         updateTotal();
       });
+      // Toplu giriş: önce doğrula, sonra açık kullanıcı işlemiyle mevcut satırları değiştir.
+      const bulk = document.createElement("details");
+      bulk.className = "order-bulk-roster";
+      bulk.innerHTML = `<summary>WhatsApp listesinden toplu oyuncu ekle</summary>
+        <p>Her satıra bir oyuncu yaz: İsim; Numara; Beden. Futbol için sona isteğe bağlı ; Kaleci ekleyebilirsin. Mevcut liste ancak ikinci düğmeye basınca değiştirilir.</p>
+        <label><span>Oyuncu listesi</span><textarea data-bulk-text rows="5" maxlength="8000" spellcheck="false" placeholder="Ömer; 07; M&#10;İpek; 10; L&#10;Deniz; 01; XS; Kaleci"></textarea></label>
+        <div class="button-row"><button type="button" class="button button--small" data-bulk-check>Listeyi kontrol et</button><button type="button" class="button button--small button--ghost" data-bulk-apply hidden>Listeyi değiştir</button></div>
+        <p role="status" data-bulk-status></p><ul data-bulk-warnings></ul>`;
+      roster.before(bulk);
+      const text = bulk.querySelector("[data-bulk-text]");
+      const apply = bulk.querySelector("[data-bulk-apply]");
+      const status = bulk.querySelector("[data-bulk-status]");
+      const list = bulk.querySelector("[data-bulk-warnings]");
+      let pending = null;
+      const invalidateBulk = () => { pending=null;apply.hidden=true;status.textContent="";list.replaceChildren(); };
+      text.addEventListener("input",invalidateBulk);
+      form.addEventListener("change", (event) => {if (event.target.name==="sport") invalidateBulk();});
+      bulk.querySelector("[data-bulk-check]").addEventListener("click",()=>{
+        invalidateBulk();
+        const parsed = parseRoster(text.value,SIZES,MAX_QTY,20);
+        if(currentSport()!=="futbol"&&parsed.rows.some(r=>r.keeper))parsed.errors.push("Kaleci alanı yalnızca futbol için kullanılabilir. Diğer branşlarda rolü satırdan kaldır.");
+        list.replaceChildren(...[...parsed.errors,...parsed.warnings].map(message=>Object.assign(document.createElement("li"),{textContent:message})));
+        if(parsed.errors.length){status.textContent="Hataları düzelt; mevcut liste değişmedi.";return;}
+        pending=parsed.rows;apply.hidden=false;apply.textContent=`${pending.length} oyuncuyla listeyi değiştir`;
+        status.textContent=`${pending.length} oyuncu hazır. Mevcut satırlar ve satır bazlı ürün seçimleri değiştirilecek. Şort ve çorap için genel seçim uygulanır.`;
+      });
+      apply.addEventListener("click",()=>{
+        if(!pending)return;
+        const entries=pending; pending=null;apply.hidden=true;
+        const hasName=form.querySelector('[name="has-name"]');
+        const hasNumber=form.querySelector('[name="has-number"]');
+        hasName.checked=true;hasNumber.checked=true;
+        roster.querySelectorAll("[data-roster-row]").forEach(row=>row.remove());
+        for(const r of entries){
+          const row=addRow();
+          const field=name=>row.querySelector(`[data-roster-field="${name}"]`);
+          field("name").value=r.name;field("number").value=r.number;field("size").value=r.size;field("keeper").checked=r.keeper;
+        }
+        renumber();syncRosterFields();updateTotal();
+        text.value="";
+        status.textContent=`${entries.length} oyuncu aktarıldı. Şort, çorap, rol ve numaraları kontrol et.`;
+      });
+      // Aynı forma numarası farklı oyuncular için kasıtlı olabilir; uyarı, engelleme değil.
+      const duplicates=document.createElement("p");
+      duplicates.className="order-form__hint";duplicates.setAttribute("role","status");
+      roster.after(duplicates);
+      const checkDuplicates=()=>{
+        if(!isOn("has-number")){duplicates.textContent="";return;}
+        const counts=new Map();
+        roster.querySelectorAll('[data-roster-field="number"]').forEach(field=>{
+          if(/^\d{1,3}$/.test(field.value)){const n=String(Number(field.value));counts.set(n,(counts.get(n)||0)+1);}
+        });
+        duplicates.textContent=[...counts].filter(([,n])=>n>1).map(([num,n])=>`Numara ${num}: ${n} oyuncuda. Kontrol et.`).join(" ");
+      };
+      roster.addEventListener("input",checkDuplicates);
+      form.addEventListener("change",checkDuplicates);
+      roster.addEventListener("click",checkDuplicates);
+      apply.addEventListener("click",checkDuplicates);
       // Sihirbaz adımları için: adım kontrolü ve sipariş özeti aynı hesapla yapılır
       form.orderApi = { validate, validateDesign, calculate, keeperLabel };
     }
@@ -1001,6 +1097,7 @@
     if (stored !== "granted" && stored !== "denied") show();
   }
 
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster }; return; }
   initContactTracking();
   initNavigation();
   initNavGroups();
