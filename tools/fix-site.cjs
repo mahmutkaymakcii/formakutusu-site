@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { versionAssets } = require("./asset-version.cjs");
 
 const root = path.resolve(__dirname, "..");
 const origin = "https://formakutusu.com";
@@ -57,7 +58,7 @@ const replacements = [
 
 for (const htmlFile of walk(root).filter((target) => target.endsWith(".html"))) {
   const originalHtml = fs.readFileSync(htmlFile, "utf8");
-  let html = originalHtml;
+  let html = versionAssets(originalHtml);
   for (const [pattern, replacement] of replacements) html = html.replace(pattern, replacement);
   if (html !== originalHtml) fs.writeFileSync(htmlFile, `${html.trimEnd()}\n`, "utf8");
 }
