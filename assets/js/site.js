@@ -2,6 +2,63 @@
   "use strict";
 
   const WHATSAPP_NUMBER = "905432321853";
+  // Sayısal fiyatlar: sipariş sihirbazı, hızlı hesaplayıcı ve statik fiyat sayfası.
+  const COMMERCE = Object.freeze({ shirt: 300, shorts: 150, socks: 50, goalkeeper: 50, minQty: 5, maxQty: 60 });
+  const formatTL = value => `${value.toLocaleString("tr-TR")}₺`;
+  function quoteCounts({qty, kit, socks, keepers, sport}) {
+    if (![qty, kit, socks, keepers].every(Number.isSafeInteger) || qty < 0 ||
+        [kit, socks, keepers].some(n => n < 0 || n > qty)) throw new RangeError("Geçersiz adet.");
+    const single = qty - kit;
+    if (sport !== "futbol") keepers = 0;
+    const kitPrice = COMMERCE.shirt + COMMERCE.shorts;
+    const total = kit * kitPrice + single * COMMERCE.shirt + socks * COMMERCE.socks + keepers * COMMERCE.goalkeeper;
+    const parts = [];
+    if (kit) parts.push(`${kit} × forma + şort (${formatTL(kitPrice)})`);
+    if (single) parts.push(`${single} × tek üst forma (${formatTL(COMMERCE.shirt)})`);
+    if (socks) parts.push(`${socks} × çorap (${formatTL(COMMERCE.socks)})`);
+    if (keepers) parts.push(`${keepers} × kaleci uzun kol farkı (${formatTL(COMMERCE.goalkeeper)})`);
+    return {qty, total, parts, kit, single, socks, keepers};
+  }
+  function initPriceCalculator() {
+    const form = document.querySelector("[data-price-calculator]");
+    if (!form) return;
+    const result = form.querySelector("[data-price-result]");
+    const details = form.querySelector("[data-price-details]");
+    const keeperField = form.querySelector("[data-price-keeper]");
+    const link = form.querySelector("[data-price-whatsapp]");
+    const update = () => {
+      const sport = form.elements.sport.value;
+      keeperField.hidden = sport !== "futbol";
+      form.elements.keepers.disabled = sport !== "futbol";
+      link.hidden = true;
+      link.removeAttribute("href");
+      const qty = form.elements.qty.valueAsNumber;
+      const keepers = sport === "futbol" ? form.elements.keepers.valueAsNumber : 0;
+      if (!Number.isSafeInteger(qty) || qty < COMMERCE.minQty || qty > COMMERCE.maxQty) {
+        result.textContent = "—";
+        details.textContent = `${COMMERCE.minQty}–${COMMERCE.maxQty} arası tam adet gir. Daha büyük siparişler için iletişime geç.`;
+        return;
+      }
+      const scope = form.elements.package.value;
+      try {
+        const quote = quoteCounts({qty, kit: scope === "ust" ? 0 : qty, socks: scope === "komple" ? qty : 0, keepers, sport});
+        result.textContent = formatTL(quote.total);
+        details.textContent = quote.parts.join(" + ");
+        const sportName = form.elements.sport.selectedOptions[0].textContent;
+        const message = "Merhaba, " + sportName + " takımı için teklif almak istiyorum.\n" + quote.parts.join("\n") + "\nTahmini toplam: " + formatTL(quote.total) + "\nKargo ve kesin tutarı teyit edebilir miyiz?";
+        link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+        link.hidden = false;
+      } catch {
+        result.textContent = "—";
+        details.textContent = "Kaleci adedi sıfır ile toplam adet arasında tam sayı olmalı.";
+      }
+    };
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    form.addEventListener("submit", event => event.preventDefault());
+    update();
+  }
+
   const FAVORITES_KEY = "forma-kutusu-favorites-v1";
   const CONSENT_KEY = "forma-kutusu-consent-v1";
   const MOBILE_NAV_QUERY = "(max-width: 1179px)";
@@ -216,9 +273,9 @@
     if (!form) return;
 
     const SIZES = ["116", "128", "140", "152", "164", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
-    const PRICES = { ust: 300, takim: 450, socks: 50, goalkeeper: 50 };
-    const MIN_QTY = 5;
-    const MAX_QTY = 60;
+    const PRICES = { goalkeeper: COMMERCE.goalkeeper };
+    const MIN_QTY = COMMERCE.minQty;
+    const MAX_QTY = COMMERCE.maxQty;
     const MAX_FILE = 10 * 1024 * 1024;
     const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "application/pdf"];
 
@@ -232,7 +289,6 @@
     const totalDetail = form.querySelector("[data-order-total-detail]");
     const sportSelect = wizard ? null : form.querySelector("[data-order-sport]");
     const collarSelect = form.elements.collar;
-    const PART_PRICES = { shirt: 300, shorts: 150 };
     const designInput = form.querySelector("[data-design-input]");
     const designPreview = form.querySelector("[data-design-preview]");
     const MAX_DESIGN_FILES = 5;
@@ -249,13 +305,12 @@
     const errorBox = form.querySelector("[data-order-errors]");
     const status = form.querySelector("[data-order-status]");
     const uploads = [...form.querySelectorAll("[data-upload]")];
-    const formatTL = (value) => `${value.toLocaleString("tr-TR")}₺`;
     const currentSport = () => (wizard ? form.elements.sport?.value || "futbol" : sportSelect ? sportSelect.value : form.dataset.sport || "");
 
     const quantity = () => {
       if (wizard) return roster.querySelectorAll("[data-roster-row]").length;
-      const value = Number.parseInt(quantityInput.value, 10);
-      return Number.isFinite(value) ? value : 0;
+      const value = Number(quantityInput.value);
+      return Number.isSafeInteger(value) && value >= 0 ? value : 0;
     };
     const checked = (name) => form.elements[name]?.value || "";
     const isOn = (name) => Boolean(form.querySelector(`[name="${name}"]`)?.checked);
@@ -361,33 +416,22 @@
 
     const calculateWizard = () => {
       const rows = rowData();
-      const futbol = currentSport() === "futbol";
-      const kit = rows.filter((r) => r.shorts).length;
-      const single = rows.length - kit;
-      const socks = rows.filter((r) => r.socks).length;
-      const keepers = futbol ? rows.filter((r) => r.keeper).length : 0;
-      const kitPrice = PART_PRICES.shirt + PART_PRICES.shorts;
-      const total = kit * kitPrice + single * PART_PRICES.shirt + socks * PRICES.socks + keepers * PRICES.goalkeeper;
-      const parts = [];
-      if (kit) parts.push(`${kit} × forma + şort (${formatTL(kitPrice)})`);
-      if (single) parts.push(`${single} × tek üst forma (${formatTL(PART_PRICES.shirt)})`);
-      if (socks) parts.push(`${socks} × çorap (${formatTL(PRICES.socks)})`);
-      if (keepers) parts.push(`${keepers} × kaleci uzun kol farkı (${formatTL(PRICES.goalkeeper)})`);
-      return { qty: rows.length, total, parts, rows, kit, single, socks, keepers };
+      return {...quoteCounts({
+        qty: rows.length, kit: rows.filter(r => r.shorts).length,
+        socks: rows.filter(r => r.socks).length, keepers: rows.filter(r => r.keeper).length,
+        sport: currentSport(),
+      }), rows};
     };
 
     const calculate = () => {
       if (wizard) return calculateWizard();
       const qty = quantity();
-      const scope = checked("scope") === "ust" ? "ust" : "takim";
-      const base = PRICES[scope];
-      const socks = (checked("socks") || "yok") !== "yok" ? PRICES.socks : 0;
-      const keepers = Math.min(extraCount("goalkeeper"), qty);
-      const total = qty * (base + socks) + keepers * PRICES.goalkeeper;
-      const parts = [`${qty} × ${scope === "ust" ? "tek üst forma" : "forma + şort"} (${formatTL(base)})`];
-      if (socks) parts.push(`${qty} × çorap (${formatTL(socks)})`);
-      if (keepers) parts.push(`${keepers} × kaleci uzun kol farkı (${formatTL(PRICES.goalkeeper)})`);
-      return { qty, total, parts };
+      return quoteCounts({
+        qty, kit: checked("scope") === "ust" ? 0 : qty,
+        socks: (checked("socks") || "yok") !== "yok" ? qty : 0,
+        keepers: Math.min(extraCount("goalkeeper"), qty),
+        sport: currentSport(),
+      });
     };
 
     const syncSport = () => {
@@ -475,6 +519,7 @@
         totalDetail.textContent = `En az ${MIN_QTY} adet sipariş verilebilir.`;
         return;
       }
+      if (qty > MAX_QTY) { totalLabel.textContent = "—"; totalDetail.textContent = `${MAX_QTY} adetten fazlası için WhatsApp'tan yaz.`; return; }
       totalLabel.textContent = formatTL(total);
       totalDetail.textContent = `${parts.join(" + ")}. Kesin tutar sipariş görüşmesinde teyit edilir.`;
     };
@@ -1097,12 +1142,13 @@
     if (stored !== "granted" && stored !== "denied") show();
   }
 
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster }; return; }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster, COMMERCE, quoteCounts }; return; }
   initContactTracking();
   initNavigation();
   initNavGroups();
   initUppercaseFields();
   initOrderForm();
+  initPriceCalculator();
   initConsent();
   initCatalog();
   initGallery();
@@ -1122,3 +1168,4 @@
     observer.observe(actions);
   }
 })();
+
