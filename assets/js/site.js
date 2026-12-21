@@ -19,6 +19,25 @@
     if (keepers) parts.push(`${keepers} × kaleci uzun kol farkı (${formatTL(COMMERCE.goalkeeper)})`);
     return {qty, total, parts, kit, single, socks, keepers};
   }
+  // Yalnızca kişisel olmayan, sınırlandırılmış fiyat tercihleri URL ile aktarılır.
+  function parsePriceSelection(params) {
+    if (params.get("from") !== "price") return null;
+    const sport = params.get("sport"), scope = params.get("package");
+    const qtyText = params.get("qty"), keepersText = params.get("keepers");
+    if (!["futbol","basketbol","voleybol"].includes(sport) ||
+        !["ust","takim","komple"].includes(scope) ||
+        !/^\d+$/.test(qtyText || "") || !/^\d+$/.test(keepersText || "")) return null;
+    const qty = Number(qtyText), keepers = Number(keepersText);
+    if (!Number.isSafeInteger(qty) || qty < COMMERCE.minQty || qty > COMMERCE.maxQty ||
+        !Number.isSafeInteger(keepers) || keepers < 0 || keepers > qty ||
+        (sport !== "futbol" && keepers !== 0)) return null;
+    return { sport, scope: scope === "ust" ? "ust" : "takim", qty, keepers, socks: scope === "komple" };
+  }
+  function createPriceDesignUrl(sport, scope, qty, keepers) {
+    const params = new URLSearchParams({from:"price",sport,package:scope,qty:String(qty),keepers:String(keepers)});
+    return parsePriceSelection(params) ? "/forma-tasarla/?" + params.toString() : null;
+  }
+
   function initPriceCalculator() {
     const form = document.querySelector("[data-price-calculator]");
     if (!form) return;
@@ -26,12 +45,14 @@
     const details = form.querySelector("[data-price-details]");
     const keeperField = form.querySelector("[data-price-keeper]");
     const link = form.querySelector("[data-price-whatsapp]");
+    const design = form.querySelector("[data-price-design]");
     const update = () => {
       const sport = form.elements.sport.value;
       keeperField.hidden = sport !== "futbol";
       form.elements.keepers.disabled = sport !== "futbol";
       link.hidden = true;
       link.removeAttribute("href");
+      if (design) { design.hidden = true; design.removeAttribute("href"); }
       const qty = form.elements.qty.valueAsNumber;
       const keepers = sport === "futbol" ? form.elements.keepers.valueAsNumber : 0;
       if (!Number.isSafeInteger(qty) || qty < COMMERCE.minQty || qty > COMMERCE.maxQty) {
@@ -48,6 +69,8 @@
         const message = "Merhaba, " + sportName + " takımı için teklif almak istiyorum.\n" + quote.parts.join("\n") + "\nTahmini toplam: " + formatTL(quote.total) + "\nKargo ve kesin tutarı teyit edebilir miyiz?";
         link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
         link.hidden = false;
+        const url = createPriceDesignUrl(sport, scope, qty, keepers);
+        if (design && url) { design.href = url; design.hidden = false; }
       } catch {
         result.textContent = "—";
         details.textContent = "Kaleci adedi sıfır ile toplam adet arasında tam sayı olmalı.";
@@ -901,8 +924,32 @@
       }
     });
 
+    // Fiyat sayfasından gelen tercihler yalnızca yeni tasarım başlangıcına uygulanır.
+    // Kişi isimleri, numaralar ve bedenler URL'de bulunmaz.
+    const transferred = wizard ? parsePriceSelection(new URLSearchParams(location.search)) : null;
+    if (transferred) {
+      form.querySelector(`input[name="sport"][value="${transferred.sport}"]`).checked = true;
+      form.elements.scope.value = transferred.scope;
+      if (transferred.socks) {
+        form.querySelector('input[name="socks"][value="siyah"]').checked = true;
+        form.querySelector("[data-socks-toggle]").checked = true;
+        form.querySelector("[data-socks-colors]").hidden = false;
+      }
+    }
     syncSport();
     buildRoster();
+    if (transferred) {
+      while (quantity() < transferred.qty) addRow();
+      roster.querySelectorAll('[data-roster-field="keeper"]').forEach((box,index) => {
+        box.checked = index < transferred.keepers;
+      });
+      renumber(); syncRosterFields();
+      const note = document.createElement("p");
+      note.className = "order-form__hint price-transfer-note";
+      note.setAttribute("role", "status");
+      note.textContent = `Fiyat hesaplayıcısından ${transferred.qty} oyuncu ve paket tercihlerin aktarıldı. ${transferred.keepers ? "İlk " + transferred.keepers + " satır kaleci işaretli; oyuncu listesinde düzenleyebilirsin. " : ""}${transferred.socks ? "Çorap rengi başlangıçta siyah seçildi; düzenleyebilirsin." : ""}`;
+      form.querySelector('[data-step="1"]')?.prepend(note);
+    }
     updateTotal();
   }
 
@@ -1142,7 +1189,7 @@
     if (stored !== "granted" && stored !== "denied") show();
   }
 
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster, COMMERCE, quoteCounts }; return; }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster, COMMERCE, quoteCounts, parsePriceSelection, createPriceDesignUrl }; return; }
   initContactTracking();
   initNavigation();
   initNavGroups();
