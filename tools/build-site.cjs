@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { assetUrl } = require("./asset-version.cjs");
 const { COMMERCE } = require("../assets/js/site.js");
 const tl = n => `${n.toLocaleString("tr-TR")}₺`;
 const kitPrice = COMMERCE.shirt + COMMERCE.shorts;
@@ -297,10 +298,10 @@ function pageShell({
   <meta name="twitter:image" content="${site.origin}/assets/brand/forma-kutusu-og-neon.jpg">
   <link rel="preload" href="/assets/fonts/unbounded-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/site.css?v=20261120p">
+  <link rel="stylesheet" href="${assetUrl("assets/css/site.css")}">
   <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261120p">
   ${schemaTags(schemas)}
-  <script src="/assets/js/site.js?v=20261120p" defer></script>${scripts.map((src) => `
+  <script src="${assetUrl("assets/js/site.js")}" defer></script>${scripts.map((src) => `
   <script src="${src}" defer></script>`).join("")}
 </head>
 <body class="${escapeHtml(pageClass)}">
