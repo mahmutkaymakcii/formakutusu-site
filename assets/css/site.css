@@ -4860,6 +4860,7 @@ body.home-v2 .home-minimum .button { color: var(--bg); }
 .order-result ul { display: grid; gap: .5rem; margin: 0 0 1rem; padding-left: 1.1rem; }
 .order-result a:not(.button) { color: var(--gold-bright); text-decoration: underline; overflow-wrap: anywhere; }
 .order-result .button-row { flex-wrap: wrap; }
+.order-result__files { display: inline-block; margin-top: 1rem; }
 
 /* Sabit WhatsApp destek hattı. Telefonda mobil çubuğun WhatsApp düğmesi aynı işi görür;
    çubuk görünmediğinde yuvarlak düğme olarak kalır. Satış sayfalarının ilk ekranında WhatsApp butonu zaten var. */

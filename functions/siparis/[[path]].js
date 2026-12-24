@@ -11,9 +11,9 @@ const BASE = {
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const size = (bytes) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB`);
 
-function page(status, title, body) {
+function page(status, title, body, head = "") {
   return new Response(
-    `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Forma Kutusu</title><style>
+    `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Forma Kutusu</title>${head}<style>
 *{box-sizing:border-box}body{margin:0;background:#080a0e;color:#f3f1ea;font:16px/1.5 system-ui,sans-serif}main{width:min(62rem,100% - 2rem);margin:2rem auto}img.logo{width:200px;height:auto;filter:brightness(0) invert(1)}h1{margin:1.2rem 0 .3rem;font-size:1.5rem;overflow-wrap:anywhere}p{margin:.3rem 0;color:#b9b7af}a{color:#c7ff2f}
 ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem;margin:1.5rem 0;padding:0;list-style:none}li{display:grid;gap:.6rem;align-content:start;padding:1rem;border:1px solid #2a2d34;border-radius:.8rem;background:#11151c}li strong,li small{display:block;overflow-wrap:anywhere}li small{color:#b9b7af}
 .shot{display:grid;height:15rem;place-items:center;border-radius:.5rem;background:repeating-conic-gradient(#d9d9d9 0 25%,#fff 0 50%) 0/20px 20px;color:#111;font-weight:700}.shot img{max-width:100%;max-height:15rem;object-fit:contain}
@@ -23,6 +23,20 @@ ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1f
 }
 const missing = () =>
   page(404, "Sipariş bulunamadı", "<h1>Bu sipariş kodu bulunamadı.</h1><p>Kod yanlış yazılmış olabilir ya da 180 günlük saklama süresi dolmuştur.</p>");
+
+// WhatsApp bağlantı kartı: forma önizlemesi mesajın içinde görsel olarak çıkar
+function linkCard(url, code, files) {
+  const index = files.findIndex((file) => isPhoto(file.type));
+  const tags = {
+    "og:type": "website",
+    "og:site_name": "Forma Kutusu",
+    "og:title": `Sipariş ${code}`,
+    "og:description": "Forma görseli ve logolar",
+    "og:url": url,
+    ...(index >= 0 && { "og:image": `${url}/${index}`, "og:image:type": files[index].type, "og:image:alt": files[index].label }),
+  };
+  return Object.entries(tags).map(([name, content]) => `<meta property="${name}" content="${escape(content)}">`).join("") + '<meta name="twitter:card" content="summary_large_image">';
+}
 
 export async function onRequestGet({ params, request, env }) {
   const [code = "", index, ...rest] = [params.path || []].flat();
@@ -39,7 +53,7 @@ export async function onRequestGet({ params, request, env }) {
         return `<li>${shot}<div><strong>${escape(file.label)}</strong><small>${escape(file.name)} · ${size(file.size)}</small></div><a class="button" href="${href}?indir=1">Orijinal dosyayı indir</a></li>`;
       })
       .join("");
-    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p><ul>${items}</ul>`);
+    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p><ul>${items}</ul>`, linkCard(`${new URL(request.url).origin}/siparis/${code}`, code, order.files));
   }
 
   const file = /^\d$/.test(index) ? order.files[Number(index)] : null;
@@ -57,3 +71,6 @@ export async function onRequestGet({ params, request, env }) {
     },
   });
 }
+
+// Bağlantı kartı hazırlayan servisler önce HEAD ile sorabilir
+export const onRequestHead = onRequestGet;

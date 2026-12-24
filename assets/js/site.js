@@ -185,13 +185,14 @@
     );
   }
 
-  function openWhatsApp(message) {
+  // stay: tarayıcı yeni sekmeyi engellerse sayfadan ayrılmaz (sipariş sonucundaki adımlar kaybolmasın).
+  function openWhatsApp(message, { stay = false } = {}) {
     trackContact("whatsapp_click", "form");
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
     // "noopener" ile window.open her zaman null döner ve sayfa da yönlenirdi; opener elle kesilir
     const popup = window.open(url, "_blank");
     if (popup) popup.opener = null;
-    else window.location.assign(url);
+    else if (!stay) window.location.assign(url);
   }
 
   function initNavigation() {
@@ -1059,7 +1060,7 @@
         const message = buildMessage(saved);
         navigator.clipboard?.writeText(message).catch(() => {});
         showOrderResult(files, saved, message);
-        openWhatsApp(message);
+        openWhatsApp(message, { stay: files.length > 0 });
       } finally {
         submitting = false;
         submit.disabled = false;
@@ -1091,11 +1092,23 @@
       actions.append(link(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, "WhatsApp mesajını aç", "button button--small"));
       box.replaceChildren();
       if (saved) {
-        status.textContent = "Dosyaların kaydedildi. WhatsApp'ta açılan mesajı göndermen yeterli.";
-        actions.append(link(saved.url, "Sipariş dosyalarını gör"));
+        status.textContent = "Dosyaların kaydedildi. Mesajı ve forma görselini WhatsApp'tan gönder.";
+        const shirt = files.find(({ label }) => label === "Forma önizlemesi")?.file;
+        if (shirt) {
+          // wa.me bağlantısı dosya taşıyamaz: görsel telefonun paylaşma menüsünden gönderilir, menü yoksa indirilir
+          const photo = new File([shirt], `${saved.code}-forma.jpg`, { type: shirt.type });
+          if (navigator.canShare?.({ files: [photo] })) {
+            const share = Object.assign(document.createElement("button"), { type: "button", className: "button button--small button--ghost", textContent: "2. Forma görselini gönder" });
+            share.addEventListener("click", () => navigator.share({ files: [photo] }).catch(() => {}));
+            actions.append(share);
+          } else {
+            actions.append(Object.assign(document.createElement("a"), { className: "button button--small button--ghost", href: URL.createObjectURL(photo), download: photo.name, textContent: "2. Forma görselini indir ve gönder" }));
+          }
+          actions.firstChild.textContent = "1. WhatsApp mesajını gönder";
+        }
         const title = text("h3", "Sipariş kodun: ");
         title.append(text("span", saved.code));
-        box.append(title, text("p", `${files.length} dosya bu koda kaydedildi ve bağlantısı mesaja eklendi. Logolarını yeniden göndermen gerekmez.`), actions);
+        box.append(title, text("p", `${files.length} dosya bu koda kaydedildi, bağlantısı mesajda. Logolarını yeniden göndermen gerekmez.${shirt ? " Mesajı gönderdikten sonra bu sayfaya dön, forma görselini de aynı sohbete gönder." : ""}`), actions, link(saved.url, "Sipariş dosyalarını gör", "order-result__files"));
       } else if (files.length) {
         status.textContent = "WhatsApp mesajın hazır, ancak dosyalar kaydedilemedi.";
         const list = document.createElement("ul");
@@ -1115,6 +1128,7 @@
         status.textContent = "WhatsApp mesajın hazır; kontrol edip gönderebilirsin.";
         box.append(actions);
       }
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
     };
 
     // Fiyat sayfasından gelen tercihler yalnızca yeni tasarım başlangıcına uygulanır.
