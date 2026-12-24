@@ -1852,7 +1852,7 @@ h3 {
   font-weight: 900;
 }
 
-.product-information__grid h2 {
+.product-information__grid h3 {
   margin: 3rem 0 0.6rem;
   font-size: 1.15rem;
 }
@@ -4811,15 +4811,25 @@ body .mobile-cta.is-off {
 /* Fiyat ön hesaplama */
 .pricing-calculator { margin: 1.5rem 0; padding: clamp(1rem, 3vw, 2rem); background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
 .pricing-calculator h2 { margin: 0 0 .4rem; }
-.pricing-calculator__fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+.pricing-calculator__sport { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); align-items: end; gap: .75rem 1.25rem; margin: 1.25rem 0 .5rem; }
+.pricing-calculator__sport p { margin: 0 0 .7rem; color: var(--muted-strong); }
+.pricing-calculator__items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; margin-bottom: 1.25rem; }
+.price-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.price-row[hidden] { display: none; }
+.price-row small { color: var(--muted-strong); font-weight: 500; }
+.price-row__qty { display: grid; flex: none; grid-template-columns: 2.75rem 3.5rem 2.75rem; }
+.price-row__qty button { min-height: 2.75rem; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.25rem; cursor: pointer; }
+.price-row__qty button:first-child { border-radius: .5rem 0 0 .5rem; }
+.price-row__qty button:last-child { border-radius: 0 .5rem .5rem 0; }
+.pricing-calculator .price-row__qty input { min-height: 2.75rem; padding: .25rem; border-inline: 0; border-radius: 0; text-align: center; appearance: textfield; }
+.price-row__qty input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .pricing-calculator label { display: grid; gap: .4rem; font-weight: 600; min-width: 0; }
 .pricing-calculator label[hidden], .pricing-calculator a[hidden] { display: none !important; }
 .pricing-calculator select, .pricing-calculator input { width: 100%; min-width: 0; min-height: 3rem; padding: .65rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: .5rem; font: inherit; }
 .pricing-calculator__result { padding: 1rem 0; border-top: 1px solid var(--line); }
 .pricing-calculator__result strong { display: block; color: var(--gold-bright); font-size: clamp(1.8rem, 3vw, 2.5rem); }
 .pricing-calculator__result p { color: var(--muted-strong); margin: .4rem 0; }
-@media (max-width: 48rem) { .pricing-calculator__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 26rem) { .pricing-calculator__fields { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 48rem) { .pricing-calculator__sport, .pricing-calculator__items { grid-template-columns: minmax(0, 1fr); } }
 
 /* Fiyat -> tasarım geçişi ve mevcut üretim galerisi. */
 .pricing-calculator__actions { display:flex; flex-wrap:wrap; gap:.75rem; }
@@ -4831,3 +4841,36 @@ body .mobile-cta.is-off {
 .production-examples__grid figure { margin:0; min-width:0; }
 .production-examples__grid .sales-delivered__item { width:100%; }
 .production-examples__grid figcaption { font-size:.9rem; color:var(--muted-strong); line-height:1.4; margin:.6rem 0 1rem; }
+
+/* Sipariş kuralları: ana sayfa adet bloğu ve sihirbazın ek ürünleri */
+.home-minimum { display: grid; gap: 1rem; justify-items: start; margin-top: 2.5rem; }
+.home-minimum h2 { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2.1rem); }
+.home-minimum .check-list { width: 100%; }
+body.home-v2 .home-minimum .button { color: var(--bg); }
+.price-card small { color: var(--muted-strong); }
+.wizard-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; min-width: 0; margin: 1.25rem 0 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+.wizard-extras legend { padding: 0 .4rem; font-weight: 800; }
+.wizard-extras .order-form__hint { grid-column: 1 / -1; margin: 0; }
+
+/* Sipariş gönderildikten sonra: kod ve dosyalar ya da dosya hatırlatması */
+.order-result { margin: 1rem 0; padding: 1rem 1.1rem; border: 1px solid var(--gold); border-radius: .75rem; background: var(--surface-2); }
+.order-result h3 { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+.order-result h3 span { display: inline-block; white-space: nowrap; }
+.order-result p { margin: 0 0 .8rem; }
+.order-result ul { display: grid; gap: .5rem; margin: 0 0 1rem; padding-left: 1.1rem; }
+.order-result a:not(.button) { color: var(--gold-bright); text-decoration: underline; overflow-wrap: anywhere; }
+.order-result .button-row { flex-wrap: wrap; }
+
+/* Sabit WhatsApp destek hattı. Telefonda mobil çubuğun WhatsApp düğmesi aynı işi görür;
+   çubuk görünmediğinde yuvarlak düğme olarak kalır. Satış sayfalarının ilk ekranında WhatsApp butonu zaten var. */
+.support-line { position: fixed; z-index: 88; right: 1.25rem; bottom: calc(1.25rem + env(safe-area-inset-bottom)); display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; padding: 0 1.2rem 0 1rem; border-radius: 999px; background: #1faa53; color: #04140a; box-shadow: 0 12px 32px rgb(0 0 0 / 45%); font-weight: 800; text-decoration: none; }
+.support-line:hover { background: #25d366; }
+.support-line:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.support-line svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.nav-open .support-line, body.has-consent-banner .support-line { display: none; }
+@media (max-width: 52rem) {
+  body:has(.mobile-cta--wa:not(.is-off)) .support-line, body.sales-page .support-line { display: none; }
+  .support-line { right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom)); width: 3.25rem; justify-content: center; padding: 0; }
+  .support-line span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media print { .support-line { display: none !important; } }

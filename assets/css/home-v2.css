@@ -48,6 +48,7 @@ body.home-v2 .skip-link { background: var(--fk-lime); color: var(--fk-navy); }
 .fk-hero h1 { max-width: none; margin: 0 0 20px; font-size: clamp(54px, 5.35vw, 82px); font-style: italic; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .fk-hero h1 em { color: var(--fk-lime-2); font-style: inherit; }
 .fk-hero__lead { max-width: 430px; margin: 0 0 22px; color: #344054; font-size: clamp(14px, 1.15vw, 18px); line-height: 1.5; }
+.fk-hero__rule { max-width: 430px; margin: -8px 0 20px; color: var(--gold-bright, #e5c15a); font-size: 14px; font-weight: 800; line-height: 1.5; }
 /* Hero butonları: üstte iki buton, altta Formanı Tasarla ikisinin genişliğinde */
 .fk-hero .button-row { display: inline-grid; grid-template-columns: repeat(2, auto); }
 .fk-hero .button-row .fk-hero__design { grid-column: 1 / -1; }

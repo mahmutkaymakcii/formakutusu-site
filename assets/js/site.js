@@ -3,38 +3,81 @@
 
   const WHATSAPP_NUMBER = "905432321853";
   // Sayısal fiyatlar: sipariş sihirbazı, hızlı hesaplayıcı ve statik fiyat sayfası.
-  const COMMERCE = Object.freeze({ shirt: 300, shorts: 150, socks: 50, goalkeeper: 50, minQty: 5, maxQty: 60 });
+  // Minimumlar (24.12.2026): futbol ve basketbolda setler 5, tek üst / tek şort 7; voleybolda her ürün 5.
+  const COMMERCE = Object.freeze({ shirt: 300, shorts: 150, socks: 50, goalkeeper: 50, minSet: 5, minSingle: 7, minVolleyball: 5, maxQty: 60, maxSocks: 120 });
+  const SPORTS = ["futbol", "basketbol", "voleybol"];
   const formatTL = value => `${value.toLocaleString("tr-TR")}₺`;
-  function quoteCounts({qty, kit, socks, keepers, sport}) {
-    if (![qty, kit, socks, keepers].every(Number.isSafeInteger) || qty < 0 ||
-        [kit, socks, keepers].some(n => n < 0 || n > qty)) throw new RangeError("Geçersiz adet.");
-    const single = qty - kit;
+
+  // Bir siparişteki ürün grupları, sitede her yerde kullanılan sırayla:
+  // tek üst (single) → forma + şort (kit) → forma + şort + çorap (full) → tek şort (shorts) → çorap (socks).
+  function quoteOrder({ sport, single = 0, kit = 0, full = 0, shorts = 0, socks = 0, keepers = 0 }) {
     if (sport !== "futbol") keepers = 0;
+    const shirts = single + kit + full;
+    if (![single, kit, full, shorts, socks, keepers].every((n) => Number.isSafeInteger(n) && n >= 0)) throw new RangeError("Geçersiz adet.");
+    if (keepers > shirts) throw new RangeError("Kaleci adedi forma adedinden fazla olamaz.");
     const kitPrice = COMMERCE.shirt + COMMERCE.shorts;
-    const total = kit * kitPrice + single * COMMERCE.shirt + socks * COMMERCE.socks + keepers * COMMERCE.goalkeeper;
-    const parts = [];
-    if (kit) parts.push(`${kit} × forma + şort (${formatTL(kitPrice)})`);
-    if (single) parts.push(`${single} × tek üst forma (${formatTL(COMMERCE.shirt)})`);
-    if (socks) parts.push(`${socks} × çorap (${formatTL(COMMERCE.socks)})`);
-    if (keepers) parts.push(`${keepers} × kaleci uzun kol farkı (${formatTL(COMMERCE.goalkeeper)})`);
-    return {qty, total, parts, kit, single, socks, keepers};
+    const fullPrice = kitPrice + COMMERCE.socks;
+    const groups = [
+      [single, "tek üst forma", COMMERCE.shirt],
+      [kit, "forma + şort", kitPrice],
+      [full, "forma + şort + çorap", fullPrice],
+      [shorts, "tek şort", COMMERCE.shorts],
+      [socks, "çorap", COMMERCE.socks],
+      [keepers, "kaleci uzun kol farkı", COMMERCE.goalkeeper],
+    ].filter(([count]) => count);
+    return {
+      single, kit, full, shorts, socks, keepers, shirts,
+      qty: shirts + shorts,
+      total: groups.reduce((sum, [count, , price]) => sum + count * price, 0),
+      parts: groups.map(([count, name, price]) => `${count} × ${name} (${formatTL(price)})`),
+    };
   }
+
+  // Karışık siparişte en az adet: 5 set varsa tamam; yoksa forma ve şortların toplamı 7'ye ulaşmalı.
+  function minimumFor({ sport, kit = 0, full = 0 }) {
+    if (sport === "voleybol") return COMMERCE.minVolleyball;
+    return kit + full >= COMMERCE.minSet ? COMMERCE.minSet : COMMERCE.minSingle;
+  }
+
+  // Sipariş kuralına uymayan durumun müşteriye gösterilecek açıklaması; sorun yoksa boş metin.
+  function orderIssue(order) {
+    const { sport, single = 0, kit = 0, full = 0, shorts = 0, socks = 0 } = order;
+    const shirts = single + kit + full, pieces = shirts + shorts, sets = kit + full;
+    if (!pieces) return socks ? "Tek başına çorap siparişi alınmıyor; çorabı forma veya set siparişine ekleyebilirsin." : "En az bir ürün için adet gir.";
+    if (pieces > COMMERCE.maxQty) return `${COMMERCE.maxQty} adetten fazlası için WhatsApp'tan yaz.`;
+    if (socks + full > COMMERCE.maxSocks) return `${COMMERCE.maxSocks} çiftten fazla çorap için WhatsApp'tan yaz.`;
+    const min = minimumFor(order);
+    if (pieces < min) {
+      const missing = min - pieces;
+      if (sport === "voleybol") return `Voleybolda en az ${min} adet gerekir; ${missing} adet daha ekle.`;
+      if (sets === pieces) return `Setlerde en az ${COMMERCE.minSet} adet gerekir; ${COMMERCE.minSet - pieces} set daha ekle.`;
+      if (sets) return `Karışık siparişte en az ${COMMERCE.minSet} set ya da toplam ${min} adet gerekir; ${missing} adet daha ekle.`;
+      const set = !shorts && single >= COMMERCE.minSet ? ` Forma + şort setini seçersen ${single} adetle de başlayabilirsin.` : "";
+      return `${!shorts ? "Tek üst formada" : !shirts ? "Tek şortta" : "Tek üst ve tek şortta"} en az ${min} adet gerekir; ${missing} adet daha ekle.${set}`;
+    }
+    if (socks && !shirts) return "Çorap yalnızca forma veya set siparişine eklenir; tek şort siparişine çorap eklenemez.";
+    return "";
+  }
+
   // Yalnızca kişisel olmayan, sınırlandırılmış fiyat tercihleri URL ile aktarılır.
+  const PRICE_KEYS = { single: "ust", kit: "takim", full: "komple", shorts: "sort", socks: "corap", keepers: "kaleci" };
   function parsePriceSelection(params) {
     if (params.get("from") !== "price") return null;
-    const sport = params.get("sport"), scope = params.get("package");
-    const qtyText = params.get("qty"), keepersText = params.get("keepers");
-    if (!["futbol","basketbol","voleybol"].includes(sport) ||
-        !["ust","takim","komple"].includes(scope) ||
-        !/^\d+$/.test(qtyText || "") || !/^\d+$/.test(keepersText || "")) return null;
-    const qty = Number(qtyText), keepers = Number(keepersText);
-    if (!Number.isSafeInteger(qty) || qty < COMMERCE.minQty || qty > COMMERCE.maxQty ||
-        !Number.isSafeInteger(keepers) || keepers < 0 || keepers > qty ||
-        (sport !== "futbol" && keepers !== 0)) return null;
-    return { sport, scope: scope === "ust" ? "ust" : "takim", qty, keepers, socks: scope === "komple" };
+    const order = { sport: params.get("sport") };
+    if (!SPORTS.includes(order.sport)) return null;
+    for (const [key, name] of Object.entries(PRICE_KEYS)) {
+      const text = params.get(name) ?? "0";
+      if (!/^\d{1,3}$/.test(text)) return null;
+      order[key] = Number(text);
+    }
+    const shirts = order.single + order.kit + order.full;
+    // Tasarım aracı forma üzerinden çalışır: formasız (yalnızca şort) sipariş aktarılmaz
+    if (!shirts || order.keepers > shirts || (order.sport !== "futbol" && order.keepers) || orderIssue(order)) return null;
+    return order;
   }
-  function createPriceDesignUrl(sport, scope, qty, keepers) {
-    const params = new URLSearchParams({from:"price",sport,package:scope,qty:String(qty),keepers:String(keepers)});
+  function createPriceDesignUrl(order) {
+    const params = new URLSearchParams({ from: "price", sport: order.sport });
+    for (const [key, name] of Object.entries(PRICE_KEYS)) if (order[key]) params.set(name, String(order[key]));
     return parsePriceSelection(params) ? "/forma-tasarla/?" + params.toString() : null;
   }
 
@@ -43,39 +86,53 @@
     if (!form) return;
     const result = form.querySelector("[data-price-result]");
     const details = form.querySelector("[data-price-details]");
+    const rule = form.querySelector("[data-price-rule]");
     const keeperField = form.querySelector("[data-price-keeper]");
     const link = form.querySelector("[data-price-whatsapp]");
     const design = form.querySelector("[data-price-design]");
+    const fields = Object.keys(PRICE_KEYS);
+    const count = (name) => {
+      const text = form.elements[name].value.trim();
+      return text === "" && !form.elements[name].validity.badInput ? 0 : Number(text || NaN);
+    };
     const update = () => {
       const sport = form.elements.sport.value;
       keeperField.hidden = sport !== "futbol";
       form.elements.keepers.disabled = sport !== "futbol";
-      link.hidden = true;
+      rule.textContent = sport === "voleybol"
+        ? `Voleybolda en az ${COMMERCE.minVolleyball} adet.`
+        : `Setlerde en az ${COMMERCE.minSet}, tek üst veya tek şortta en az ${COMMERCE.minSingle} adet.`;
+      link.hidden = design.hidden = true;
       link.removeAttribute("href");
-      if (design) { design.hidden = true; design.removeAttribute("href"); }
-      const qty = form.elements.qty.valueAsNumber;
-      const keepers = sport === "futbol" ? form.elements.keepers.valueAsNumber : 0;
-      if (!Number.isSafeInteger(qty) || qty < COMMERCE.minQty || qty > COMMERCE.maxQty) {
+      design.removeAttribute("href");
+      const order = { sport };
+      fields.forEach((name) => { order[name] = name === "keepers" && sport !== "futbol" ? 0 : count(name); });
+      const fail = (message) => {
         result.textContent = "—";
-        details.textContent = `${COMMERCE.minQty}–${COMMERCE.maxQty} arası tam adet gir. Daha büyük siparişler için iletişime geç.`;
-        return;
-      }
-      const scope = form.elements.package.value;
-      try {
-        const quote = quoteCounts({qty, kit: scope === "ust" ? 0 : qty, socks: scope === "komple" ? qty : 0, keepers, sport});
-        result.textContent = formatTL(quote.total);
-        details.textContent = quote.parts.join(" + ");
-        const sportName = form.elements.sport.selectedOptions[0].textContent;
-        const message = "Merhaba, " + sportName + " takımı için teklif almak istiyorum.\n" + quote.parts.join("\n") + "\nTahmini toplam: " + formatTL(quote.total) + "\nKargo ve kesin tutarı teyit edebilir miyiz?";
-        link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-        link.hidden = false;
-        const url = createPriceDesignUrl(sport, scope, qty, keepers);
-        if (design && url) { design.href = url; design.hidden = false; }
-      } catch {
-        result.textContent = "—";
-        details.textContent = "Kaleci adedi sıfır ile toplam adet arasında tam sayı olmalı.";
-      }
+        details.textContent = message;
+      };
+      if (!fields.every((name) => Number.isSafeInteger(order[name]) && order[name] >= 0)) return fail("Adetleri sıfır veya daha büyük tam sayı olarak gir.");
+      const issue = orderIssue(order);
+      if (issue) return fail(issue);
+      if (order.keepers > order.single + order.kit + order.full) return fail("Kaleci adedi forma adedinden fazla olamaz.");
+      const quote = quoteOrder(order);
+      result.textContent = formatTL(quote.total);
+      details.textContent = quote.parts.join(" + ");
+      const sportName = form.elements.sport.selectedOptions[0].textContent;
+      const message = `Merhaba, ${sportName} takımı için teklif almak istiyorum.\n${quote.parts.join("\n")}\nTahmini toplam: ${formatTL(quote.total)}\nKargo ve kesin tutarı teyit edebilir miyiz?`;
+      link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      link.hidden = false;
+      const url = createPriceDesignUrl(order);
+      if (url) { design.href = url; design.hidden = false; }
     };
+    form.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-step-by]");
+      if (!button) return;
+      const input = button.parentElement.querySelector("input");
+      const next = (Number(input.value) || 0) + Number(button.dataset.stepBy);
+      input.value = Math.min(Math.max(next, 0), Number(input.max));
+      update();
+    });
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     form.addEventListener("submit", event => event.preventDefault());
@@ -291,13 +348,39 @@
     return {rows,errors,warnings};
   }
   
+  // Sipariş dosyalarını tek istekte sipariş koduyla kaydeder (functions/api/siparis.js).
+  // Gövde: 4 bayt liste uzunluğu + JSON dosya listesi + dosyalar arka arkaya. Başarısızsa null döner.
+  const MAX_ORDER_UPLOAD = 40 * 1024 * 1024;
+  async function saveOrderFiles(files) {
+    if (files.reduce((sum, { file }) => sum + file.size, 0) > MAX_ORDER_UPLOAD) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    try {
+      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file }) => ({ label, name: file.name, size: file.size }))));
+      const head = new DataView(new ArrayBuffer(4));
+      head.setUint32(0, list.length);
+      const response = await fetch("/api/siparis", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: new Blob([head, list, ...files.map(({ file }) => file)]),
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      const { code } = await response.json();
+      return code ? { code, url: `${location.origin}/siparis/${code}` } : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function initOrderForm() {
     const form = document.querySelector("[data-order-form]");
     if (!form) return;
 
     const SIZES = ["116", "128", "140", "152", "164", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
     const PRICES = { goalkeeper: COMMERCE.goalkeeper };
-    const MIN_QTY = COMMERCE.minQty;
     const MAX_QTY = COMMERCE.maxQty;
     const MAX_FILE = 10 * 1024 * 1024;
     const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "application/pdf"];
@@ -370,12 +453,27 @@
       quantityInput.value = rows.length;
     };
 
+    // Satır sayısı seçilen ürünün en az adedine uyar: eksikse boş satır eklenir, ürün değişince
+    // kimsenin doldurmadığı fazla satırlar sondan silinir.
+    const fitRoster = () => {
+      const kitOnly = checked("scope") !== "ust";
+      const min = minimumFor({ sport: currentSport(), kit: kitOnly ? COMMERCE.minSet : 0 });
+      while (quantity() < min) addRow().dataset.auto = "";
+      const rows = [...roster.querySelectorAll("[data-roster-row]")];
+      while (rows.length > min) {
+        const last = rows.pop();
+        const used = [...last.querySelectorAll('[data-roster-field="name"], [data-roster-field="number"], [data-roster-field="size"]')].some((field) => field.value);
+        if (used || !("auto" in last.dataset)) break;
+        last.remove();
+      }
+    };
+
     const buildRoster = () => {
       if (wizard) {
         if (!roster.querySelector(".wizard-roster__head")) {
           roster.insertAdjacentHTML("afterbegin", `<div class="wizard-roster__head" aria-hidden="true"><span>#</span><span>Sırt ismi</span><span>Sırt no</span><span data-keeper-label>${keeperLabel()}</span><span>Beden</span><span>Şort</span><span>Çorap</span><span></span></div>`);
         }
-        while (quantity() < MIN_QTY) addRow();
+        fitRoster();
         renumber();
         syncRosterFields();
         return;
@@ -437,24 +535,43 @@
       return Number.isFinite(value) && value > 0 ? value : 0;
     };
 
+    const extraItems = (name) => {
+      const field = form.elements[name];
+      if (!field) return 0;
+      const value = Number(field.value || 0);
+      return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    };
+
     const calculateWizard = () => {
       const rows = rowData();
-      return {...quoteCounts({
-        qty: rows.length, kit: rows.filter(r => r.shorts).length,
-        socks: rows.filter(r => r.socks).length, keepers: rows.filter(r => r.keeper).length,
+      const pick = (shortsOn, socksOn) => rows.filter((r) => r.shorts === shortsOn && r.socks === socksOn).length;
+      const order = {
         sport: currentSport(),
-      }), rows};
+        single: rows.filter((r) => !r.shorts).length,
+        kit: pick(true, false),
+        full: pick(true, true),
+        shorts: extraItems("extra-shorts"),
+        // Tek üst formanın yanında istenen ve ayrıca eklenen çoraplar
+        socks: pick(false, true) + extraItems("extra-socks"),
+        keepers: rows.filter((r) => r.keeper).length,
+      };
+      return { ...quoteOrder(order), issue: orderIssue(order), players: rows.length, rows };
     };
 
     const calculate = () => {
       if (wizard) return calculateWizard();
       const qty = quantity();
-      return quoteCounts({
-        qty, kit: checked("scope") === "ust" ? 0 : qty,
-        socks: (checked("socks") || "yok") !== "yok" ? qty : 0,
-        keepers: Math.min(extraCount("goalkeeper"), qty),
+      const single = checked("scope") === "ust";
+      const socks = (checked("socks") || "yok") !== "yok";
+      const order = {
         sport: currentSport(),
-      });
+        single: single ? qty : 0,
+        kit: !single && !socks ? qty : 0,
+        full: !single && socks ? qty : 0,
+        socks: single && socks ? qty : 0,
+        keepers: Math.min(extraCount("goalkeeper"), qty),
+      };
+      return { ...quoteOrder(order), issue: orderIssue(order), players: qty };
     };
 
     const syncSport = () => {
@@ -534,15 +651,17 @@
         form.querySelectorAll(`[data-${name}-count], [data-${name}-note]`).forEach((el) => (el.hidden = !on));
       });
 
-      const { qty, total, parts, keepers } = calculate();
+      const { total, parts, keepers, players, issue } = calculate();
       const counter = form.querySelector("[data-roster-count]");
-      if (counter) counter.textContent = `Toplam oyuncu: ${qty}${currentSport() === "futbol" ? ` · Kaleci: ${keepers}` : ""}`;
-      if (qty < MIN_QTY) {
+      if (counter) counter.textContent = `Toplam oyuncu: ${players}${currentSport() === "futbol" ? ` · Kaleci: ${keepers}` : ""}`;
+      form.querySelectorAll("[data-min-rule]").forEach((el) => {
+        el.textContent = currentSport() === "voleybol" ? `En az ${COMMERCE.minVolleyball} adet` : `Set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`;
+      });
+      if (issue) {
         totalLabel.textContent = "—";
-        totalDetail.textContent = `En az ${MIN_QTY} adet sipariş verilebilir.`;
+        totalDetail.textContent = issue;
         return;
       }
-      if (qty > MAX_QTY) { totalLabel.textContent = "—"; totalDetail.textContent = `${MAX_QTY} adetten fazlası için WhatsApp'tan yaz.`; return; }
       totalLabel.textContent = formatTL(total);
       totalDetail.textContent = `${parts.join(" + ")}. Kesin tutar sipariş görüşmesinde teyit edilir.`;
     };
@@ -626,8 +745,8 @@
     const validate = () => {
       const errors = [];
       const qty = quantity();
-      if (qty < MIN_QTY) errors.push(wizard ? `En az ${MIN_QTY} oyuncu eklemelisin (şu an ${qty}).` : `Adet en az ${MIN_QTY} olmalı.`);
-      if (qty > MAX_QTY) errors.push(`${MAX_QTY} adetten fazla siparişler için lütfen WhatsApp'tan yaz.`);
+      const { issue } = calculate();
+      if (issue) errors.push(issue);
       if (sportSelect && !sportSelect.value) errors.push("Branşı seç.");
       if (!checked("collar")) errors.push("Yaka tipini seç.");
 
@@ -661,8 +780,8 @@
       return errors;
     };
 
-    const buildMessage = () => {
-      const { qty, total, parts } = calculate();
+    const buildMessage = (saved = null) => {
+      const { total, parts } = calculate();
       const scope = checked("scope");
       const yesNo = (value) => (value ? "Var" : "Yok");
       const sportLabel = wizard
@@ -684,22 +803,27 @@
         if (model) patternCode = `${model.code} ${model.name}`;
       }
       const label = (name) => form.elements[name]?.dataset?.label || "";
+      const checkedLabel = (name) => form.querySelector(`input[name="${name}"]:checked`)?.dataset.label || "";
       const calc = calculate();
       const backLabel = form.querySelector('[name="back-text"]')?.closest("label")?.querySelector("span")?.textContent || "Sırt yazısı";
       const textColor = form.querySelector('input[name="text-color"]:checked')?.dataset.label || "";
       const lines = [
         "Merhaba, sipariş vermek istiyorum.",
+        ...(saved ? [`Sipariş kodu: ${saved.code}`, `Logo ve tasarım dosyaları: ${saved.url}`] : []),
         "",
         `Model: ${patternCode || form.dataset.model} (${sportLabel})`,
         ...(form.elements["ref-model"]?.value ? [`Referans model: ${form.elements["ref-model"].value}`] : []),
         ...designLines,
         "",
         ...(colorModel ? [`Ana renk: ${label("main-color")}`, `Desen rengi: ${label("accent-color")}`, ""] : []),
-        `Adet: ${qty}`,
+        `Forma adedi: ${calc.shirts}`,
         ...(wizard
           ? [
-              `Ürün: ${[calc.kit && `${calc.kit} forma + şort`, calc.single && `${calc.single} tek üst forma`].filter(Boolean).join(", ")}`,
-              `Çorap: ${calc.socks ? `${calc.socks} çift (${form.querySelector('input[name="socks"]:checked')?.dataset.label || ""})` : "Yok"}`,
+              "Ürünler:",
+              ...[[calc.single, "tek üst forma"], [calc.kit, "forma + şort"], [calc.full, "forma + şort + çorap"], [calc.shorts, "tek şort"], [calc.socks, "çift çorap (ek)"]]
+                .filter(([count]) => count)
+                .map(([count, name]) => `- ${count} ${name}`),
+              `Çorap rengi: ${calc.socks + calc.full ? checkedLabel("socks") : "Çorap yok"}`,
             ]
           : [
               `Ürün: ${scope === "ust" ? "Tek üst forma" : "Forma + şort"}`,
@@ -724,7 +848,7 @@
         ...(textColor ? [`Yazı ve numara rengi: ${textColor}`] : []),
       ];
 
-      if ((wizard ? calc.kit > 0 : scope !== "ust") && currentSport() !== "voleybol") {
+      if ((wizard ? calc.kit + calc.full + calc.shorts > 0 : scope !== "ust") && currentSport() !== "voleybol") {
         const shortsColor = form.querySelector('input[name="shorts-color"]:checked')?.dataset.label;
         lines.push("", "ŞORT", ...(shortsColor ? [`Şort rengi: ${shortsColor}`] : []), `Sağ paça logo: ${isOn("shorts-logo") ? "Evet" : "Hayır"}`, `Sol paça numara: ${isOn("shorts-number") ? "Evet" : "Hayır"}`);
       }
@@ -766,6 +890,17 @@
       return lines.join("\n");
     };
 
+    // Çorap seçimini açar/kapatır; oyuncu satırlarına dokunmaz
+    const showSocks = (on) => {
+      form.querySelector(`input[name="socks"][value="${on ? "siyah" : "yok"}"]`).checked = true;
+      form.querySelector("[data-socks-toggle]").checked = on;
+      form.querySelector("[data-socks-colors]").hidden = !on;
+    };
+    const setSocks = (on) => {
+      if ((checked("socks") !== "yok") !== on) showSocks(on);
+      roster.querySelectorAll('[data-roster-field="socks"]').forEach((box) => (box.checked = on));
+    };
+
     quantityInput.addEventListener("input", () => {
       buildRoster();
       updateTotal();
@@ -775,15 +910,20 @@
       if (wizard) {
         // Şort ve çorap seçimi tüm oyunculara uygulanır; oyuncu bazında listede değiştirilebilir
         const name = event.target.name;
-        if (name === "scope") roster.querySelectorAll('[data-roster-field="shorts"]').forEach((box) => (box.checked = checked("scope") !== "ust"));
-        if (name === "socks") roster.querySelectorAll('[data-roster-field="socks"]').forEach((box) => (box.checked = checked("socks") !== "yok"));
-        if (name === "sport") syncSport();
-        // Oyuncuya özel çorap seçimi, genel seçim kapalı olsa da bir renk gerektirir.
-        if (event.target.matches('[data-roster-field="socks"]') && event.target.checked && checked("socks") === "yok") {
-          form.querySelector('input[name="socks"][value="siyah"]').checked = true;
-          form.querySelector("[data-socks-toggle]").checked = true;
-          form.querySelector("[data-socks-colors]").hidden = false;
+        if (name === "scope") {
+          roster.querySelectorAll('[data-roster-field="shorts"]').forEach((box) => (box.checked = checked("scope") !== "ust"));
+          if (checked("scope") !== "ust") setSocks(checked("scope") === "komple");
         }
+        if (name === "socks") {
+          roster.querySelectorAll('[data-roster-field="socks"]').forEach((box) => (box.checked = checked("socks") !== "yok"));
+          // "Forma + şort" ile "Forma + şort + çorap" seçimi çorap anahtarını izler
+          if (checked("scope") !== "ust") form.elements.scope.value = checked("socks") !== "yok" ? "komple" : "takim";
+        }
+        if (name === "sport") syncSport();
+        if (name === "scope" || name === "sport") { fitRoster(); renumber(); syncRosterFields(); }
+        // Oyuncuya özel çorap seçimi, genel seçim kapalı olsa da bir renk gerektirir.
+        const wantsSocks = (event.target.matches('[data-roster-field="socks"]') && event.target.checked) || (name === "extra-socks" && extraItems(name) > 0);
+        if (wantsSocks && checked("socks") === "yok") showSocks(true);
       }
       updateTotal();
     });
@@ -889,6 +1029,8 @@
       }
     });
 
+    const submit = form.querySelector(".order-form__submit");
+    let submitting = false;
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (wizard && form.dataset.current !== "5") {
@@ -903,51 +1045,113 @@
         return;
       }
 
-      // Mesaj doğrudan Forma Kutusu WhatsApp sohbetine gider (paylaşım menüsü açılmaz). Pencere
-      // açma kullanıcı etkileşimi gerektirdiğinden beklemeden açılır; pano yazımı beklenmez.
-      const message = buildMessage();
-      navigator.clipboard?.writeText(message).catch(() => {});
-      openWhatsApp(message);
-
-      // WhatsApp bağlantısıyla dosya gönderilemez: yüklenen dosyalar sohbete elle eklenir,
-      // önizleme görseli de indirilebilir
-      const files = [...(form.hasAttribute("data-custom") ? designFiles() : []), ...uploadState().map(({ file }) => file)].filter(Boolean);
-      status.replaceChildren(
-        files.length
-          ? `WhatsApp sohbeti açıldı. Mesajı gönderdikten sonra dosyalarını (${files.map((file) => file.name).join(", ")}) sohbete ekle.`
-          : "WhatsApp sohbeti açıldı; mesajı kontrol edip gönderebilirsin.",
-      );
-      const preview = form.formaPreview ? await form.formaPreview().catch(() => null) : null;
-      if (preview) {
-        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(preview), download: preview.name, textContent: "Forma önizlemesini indir" });
-        status.append(" ", link);
+      // Dosyalar önce sipariş koduyla kaydedilir, bağlantısı mesaja yazılır. Kayıt yapılamazsa
+      // sipariş yine WhatsApp'a gider; müşteri dosyaları tek dokunuşla paylaşır ya da indirir.
+      if (submitting) return;
+      submitting = true;
+      const submitLabel = submit.innerHTML;
+      submit.disabled = true;
+      submit.textContent = "Dosyaların kaydediliyor…";
+      status.textContent = "Logoların ve tasarım görselin sipariş koduyla kaydediliyor. Bu sayfayı kapatma.";
+      try {
+        const files = await orderFiles();
+        const saved = files.length ? await saveOrderFiles(files) : null;
+        const message = buildMessage(saved);
+        navigator.clipboard?.writeText(message).catch(() => {});
+        showOrderResult(files, saved, message);
+        openWhatsApp(message);
+      } finally {
+        submitting = false;
+        submit.disabled = false;
+        submit.innerHTML = submitLabel;
       }
     });
+
+    // Siparişle birlikte gidecek dosyalar: önizleme görseli, logolar, sponsor ve kendi desenleri
+    const orderFiles = async () => {
+      const preview = form.formaPreview ? await form.formaPreview().catch(() => null) : null;
+      return [
+        preview && { label: "Forma önizlemesi", file: preview },
+        ...uploadState().filter(({ file }) => file).map(({ label, file }) => ({ label, file })),
+        ...(form.hasAttribute("data-custom") ? designFiles().map((file, index) => ({ label: `Tasarım görseli ${index + 1}`, file })) : []),
+      ].filter(Boolean);
+    };
+
+    // Dosyalar kaydedildiyse kod ve bağlantı, kaydedilemediyse yeniden seçtirmeyen dosya listesi gösterilir
+    const showOrderResult = (files, saved, message) => {
+      let box = form.querySelector("[data-order-result]");
+      if (!box) {
+        box = Object.assign(document.createElement("div"), { className: "order-result" });
+        box.dataset.orderResult = "";
+        status.after(box);
+      }
+      const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
+      const link = (href, content, className = "button button--small button--ghost") => Object.assign(document.createElement("a"), { href, textContent: content, className, target: "_blank", rel: "noopener noreferrer" });
+      const actions = Object.assign(document.createElement("div"), { className: "button-row" });
+      actions.append(link(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, "WhatsApp mesajını aç", "button button--small"));
+      box.replaceChildren();
+      if (saved) {
+        status.textContent = "Dosyaların kaydedildi. WhatsApp'ta açılan mesajı göndermen yeterli.";
+        actions.append(link(saved.url, "Sipariş dosyalarını gör"));
+        const title = text("h3", "Sipariş kodun: ");
+        title.append(text("span", saved.code));
+        box.append(title, text("p", `${files.length} dosya bu koda kaydedildi ve bağlantısı mesaja eklendi. Logolarını yeniden göndermen gerekmez.`), actions);
+      } else if (files.length) {
+        status.textContent = "WhatsApp mesajın hazır, ancak dosyalar kaydedilemedi.";
+        const list = document.createElement("ul");
+        files.forEach(({ label, file }) => {
+          const item = document.createElement("li");
+          item.append(text("span", `${label}: `), Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name, textContent: `${file.name} – indir` }));
+          list.append(item);
+        });
+        const all = files.map(({ file }) => file);
+        if (navigator.canShare?.({ files: all })) {
+          const share = Object.assign(document.createElement("button"), { type: "button", className: "button button--small button--ghost", textContent: "Tüm dosyaları WhatsApp'ta paylaş" });
+          share.addEventListener("click", () => navigator.share({ files: all }).catch(() => {}));
+          actions.append(share);
+        }
+        box.append(text("h3", "Son adım: dosyalarını sohbete ekle"), text("p", "Mesajı gönderdikten sonra şu dosyaları da aynı sohbete gönder:"), list, actions);
+      } else {
+        status.textContent = "WhatsApp mesajın hazır; kontrol edip gönderebilirsin.";
+        box.append(actions);
+      }
+    };
 
     // Fiyat sayfasından gelen tercihler yalnızca yeni tasarım başlangıcına uygulanır.
     // Kişi isimleri, numaralar ve bedenler URL'de bulunmaz.
     const transferred = wizard ? parsePriceSelection(new URLSearchParams(location.search)) : null;
     if (transferred) {
       form.querySelector(`input[name="sport"][value="${transferred.sport}"]`).checked = true;
-      form.elements.scope.value = transferred.scope;
-      if (transferred.socks) {
-        form.querySelector('input[name="socks"][value="siyah"]').checked = true;
-        form.querySelector("[data-socks-toggle]").checked = true;
-        form.querySelector("[data-socks-colors]").hidden = false;
-      }
+      const { single, kit, full, socks } = transferred;
+      form.elements.scope.value = single && !kit && !full ? "ust" : full >= kit && full ? "komple" : "takim";
+      if (full || socks) showSocks(true);
+      form.elements["extra-shorts"].value = transferred.shorts;
+      form.elements["extra-socks"].value = socks;
     }
     syncSport();
     buildRoster();
     if (transferred) {
-      while (quantity() < transferred.qty) addRow();
-      roster.querySelectorAll('[data-roster-field="keeper"]').forEach((box,index) => {
-        box.checked = index < transferred.keepers;
+      const { single, kit, full, shorts, socks, keepers } = transferred;
+      const players = single + kit + full;
+      while (quantity() < players) addRow();
+      [...roster.querySelectorAll("[data-roster-row]")].forEach((row, index) => {
+        if (index >= players) { row.remove(); return; }
+        const field = (name) => row.querySelector(`[data-roster-field="${name}"]`);
+        delete row.dataset.auto;
+        field("shorts").checked = index < full + kit;
+        field("socks").checked = index < full;
+        field("keeper").checked = index < keepers;
       });
       renumber(); syncRosterFields();
       const note = document.createElement("p");
       note.className = "order-form__hint price-transfer-note";
       note.setAttribute("role", "status");
-      note.textContent = `Fiyat hesaplayıcısından ${transferred.qty} oyuncu ve paket tercihlerin aktarıldı. ${transferred.keepers ? "İlk " + transferred.keepers + " satır kaleci işaretli; oyuncu listesinde düzenleyebilirsin. " : ""}${transferred.socks ? "Çorap rengi başlangıçta siyah seçildi; düzenleyebilirsin." : ""}`;
+      note.textContent = [
+        `Fiyat hesaplayıcısından ${players} forma ve ürün tercihlerin aktarıldı.`,
+        shorts || socks ? `Ek ürünler (${[shorts && `${shorts} tek şort`, socks && `${socks} çift çorap`].filter(Boolean).join(", ")}) 4. adımda duruyor.` : "",
+        keepers ? `İlk ${keepers} satır kaleci işaretli; oyuncu listesinde düzenleyebilirsin.` : "",
+        full || socks ? "Çorap rengi başlangıçta siyah seçildi; düzenleyebilirsin." : "",
+      ].filter(Boolean).join(" ");
       form.querySelector('[data-step="1"]')?.prepend(note);
     }
     updateTotal();
@@ -1189,7 +1393,7 @@
     if (stored !== "granted" && stored !== "denied") show();
   }
 
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster, COMMERCE, quoteCounts, parsePriceSelection, createPriceDesignUrl }; return; }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { parseRoster, COMMERCE, quoteOrder, orderIssue, parsePriceSelection, createPriceDesignUrl }; return; }
   initContactTracking();
   initNavigation();
   initNavGroups();
@@ -1201,6 +1405,23 @@
   initGallery();
   initProductGallery();
   initSalesCta();
+  initSupportLine();
+
+  // Sabit WhatsApp destek hattı: her sayfada sağ altta. Mobil çubukta zaten WhatsApp varsa
+  // telefonda gizlenir (site.css), model sayfasında mesaj model koduyla başlar.
+  function initSupportLine() {
+    const code = location.pathname.match(/^\/modeller\/([^/]+)\/?$/)?.[1]?.toUpperCase();
+    const message = code ? `Merhaba, ${code} modeli hakkında bilgi almak istiyorum.` : "Merhaba, forma siparişi hakkında bilgi almak istiyorum.";
+    const link = Object.assign(document.createElement("a"), {
+      className: "support-line",
+      href: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
+      target: "_blank",
+      rel: "noopener noreferrer",
+    });
+    link.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8.5 8.5c.3 2.9 2.1 5 5 6.3l1.3-1.3 2 1-.5 1.6c-4.2.2-8.3-3.9-8-8.1l1.6-.5 1 2-1.4 1"/></svg><span>Destek hattı</span>';
+    link.setAttribute("aria-label", "WhatsApp destek hattı");
+    document.body.append(link);
+  }
 
   // Satış sayfaları: sayfa başındaki butonlar ekrandayken alttaki sabit çubuk gizlenir (çakışma ve tekrar olmasın).
   function initSalesCta() {
