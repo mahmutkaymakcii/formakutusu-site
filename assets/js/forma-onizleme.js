@@ -3,7 +3,8 @@
   Tasarım formundaki desen, yaka, logo, sırt yazısı ve şort seçimlerini boş bir forma + şort
   render'ı (mockup) üzerine kumaşın ışık ve kırışıklarıyla birlikte uygular.
   Formun data-preview değeri: "color" (renkleri değişen modeller), "gallery" (hazır desenler),
-  "photo" (düz deseni olmayan katalog modelinin fotoğrafı) ya da "upload" (müşterinin deseni). Alanları forma-tasarim.js doldurur ve "design-change" olayıyla haber
+  "model" (baskısız ön + arka görseli olan katalog modeli), "photo" (yalnızca fotoğrafı olan katalog
+  modeli) ya da "upload" (müşterinin deseni). Alanları forma-tasarim.js doldurur ve "design-change" olayıyla haber
   verir. Dosyalar burada yalnızca tarayıcıda işlenir; hiçbir yere yüklenmez.
 */
 (() => {
@@ -455,12 +456,19 @@
     if (text) { g.font = `100px "${font}"`; s = Math.min(s, (box.w / g.measureText(text).width) * 100); }
     return s;
   }
-  function textInBox(g, text, font, box, size, color) {
+  function textInBox(g, text, font, box, size, color, outline = false) {
     if (!text) return;
     const r = refMetrics(g, font);
     g.font = `${size}px "${font}"`;
     g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "alphabetic";
-    g.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + ((r.asc - r.desc) * size) / 2);
+    const x = box.x + box.w / 2, y = box.y + box.h / 2 + ((r.asc - r.desc) * size) / 2;
+    if (outline) {
+      const [red, green, blue] = color.match(/\w\w/g).map((part) => parseInt(part, 16));
+      g.strokeStyle = red * 0.3 + green * 0.59 + blue * 0.11 > 110 ? "#111111" : "#ffffff";
+      g.lineWidth = Math.max(6, box.h * 0.12); g.lineJoin = "round";
+      g.strokeText(text, x, y);
+    }
+    g.fillText(text, x, y);
   }
 
   // Onaylı FK-001 yerleşimi (1848 × 1888 çerçevesinde; logolar kutuya sığar, yazılarda kutu yüksekliği harf yüksekliği)
@@ -482,7 +490,7 @@
   // ---------------------------------------------------------------------------
   const state = {
     analysis: null, collar: "", wantCollar: "",
-    pattern: null, photo: null, patternCode: "", mainColor: [0, 143, 135],
+    pattern: null, catalog: null, patternCode: "", mainColor: [0, 143, 135],
     samples: { left: null, right: null, sponsor: null }, uploads: {}, flag: null, custom: null,
     scene: null, sceneCanvas: null, sceneKey: "", ready: false,
   };
@@ -564,39 +572,9 @@
     }
   }
 
-  // Katalog modelinin fotoğrafı: alttaki iletişim şeridi ve afiş yazıları dışarıda kalır
-  const PHOTO_BOTTOM = { "FK-027": 0.76, "FK-031": 0.76 };
-  function renderPhoto() {
-    const { img, code } = state.photo, bottom = img.naturalHeight * (PHOTO_BOTTOM[code] || 0.86);
-    const s = Math.max(W / img.naturalWidth, H / bottom), w = W / s, h = H / s;
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(img, (img.naturalWidth - w) / 2, (bottom - h) / 2, w, h, 0, 0, W, H);
-    state.frames = state.zones = null;
-    applyView();
-    form.dispatchEvent(new Event("forma-render"));
-  }
-
-  function render() {
-    if (state.photo) { renderPhoto(); return; }
-    const A = state.analysis; if (!A || !state.pattern) return;
-    const { boxes } = A, noShorts = hideShorts();
-    const [sx0, sy0, sx1, sy1] = boxes.shorts;
-    const solid = state.mainColor;
-    const g = tex.getContext("2d", { willReadFrequently: true });
-    g.clearRect(0, 0, W, H);
-    g.filter = "blur(0.6px)"; // vektör desenin keskin kenarlarını kumaşa yaklaştırır
-    // Ön ve arka ayrı katmanlarda: görüntüde ön kol ile arka parçanın kutuları üst üste
-    // bindiğinden tek katmanda arka desen ön kolun üzerine yazılıyordu
-    const gb = texBack.getContext("2d", { willReadFrequently: true });
-    gb.clearRect(0, 0, W, H);
-    gb.filter = "blur(0.6px)";
-    drawCover(g, state.pattern, boxes.front, state.cfg.frontAnchor); drawCover(gb, state.pattern, boxes.back);
-    g.filter = "none"; gb.filter = "none";
-    // Şort ayrı katmanda düz renk: kavisli etekte şort dikdörtgeni formanın alt kısmını kesiyordu
-    const gs = texShorts.getContext("2d", { willReadFrequently: true });
-    gs.fillStyle = val("shorts-color") || `rgb(${solid.join(",")})`; gs.fillRect(0, 0, W, H);
-
-    const P = state.P;
+  // Logo, yazı ve numaralar: ön (g), arka (gb) ve şort (gs) katmanına P'deki yerlere çizilir.
+  // outline: desenin üstünde okunması için yazılara karşıt renkte kenar
+  function drawPrints(g, gb, gs, P, outline = false) {
     // Sol/sağ giyen kişiye göredir (forma üretimindeki gibi): sol göğüs = görselde sağ, arma yeri
     // (logoLeft kutusu); sağ göğüs = görselde sol, Nora yeri (logoRight kutusu). Sağ göğse logo
     // yüklenirse armayla aynı boyda oraya gelir, Nora iki logonun ortasına geçer.
@@ -631,7 +609,7 @@
     const sponsorText = isOn("sponsor-none") || state.uploads.sponsor ? "" : (val("sponsor-text") || "").trim().toLocaleUpperCase("tr-TR");
     if (sponsorText) {
       const box = { ...P.sponsor, y: P.sponsor.y + P.sponsor.h * 0.2, h: P.sponsor.h * 0.6 };
-      textInBox(g, sponsorText, "FIBA", box, sizeInBox(g, sponsorText, "FIBA", box), textColor());
+      textInBox(g, sponsorText, "FIBA", box, sizeInBox(g, sponsorText, "FIBA", box), textColor(), outline);
     } else if (sponsor) drawInBox(g, sponsor, P.sponsor);
     const color = textColor();
     // Takım adı boşken yeri tasarım sırasında örnek yazıyla gösterilir; siparişe giden görselde boş kalır
@@ -639,20 +617,108 @@
     const player = isOn("has-name") ? "OYUNCU" : "";
     const num = isOn("has-number") ? "10" : "";
     const nameSize = Math.min(sizeInBox(g, club || player, "FIBA", P.club), sizeInBox(g, player || club, "FIBA", P.player));
-    textInBox(gb, club, "FIBA", P.club, nameSize, color);
-    textInBox(gb, num, "NoraNumara", P.number, sizeInBox(g, num, "NoraNumara", P.number), color);
-    textInBox(gb, player, "FIBA", P.player, nameSize, color);
+    textInBox(gb, club, "FIBA", P.club, nameSize, color, outline);
+    textInBox(gb, num, "NoraNumara", P.number, sizeInBox(g, num, "NoraNumara", P.number), color, outline);
+    textInBox(gb, player, "FIBA", P.player, nameSize, color, outline);
     // Basketbol ve voleybolda ön yüzde de numara
-    if (P.frontNumber && num) textInBox(g, num, "NoraNumara", P.frontNumber, sizeInBox(g, num, "NoraNumara", P.frontNumber), color);
+    if (P.frontNumber && num) textInBox(g, num, "NoraNumara", P.frontNumber, sizeInBox(g, num, "NoraNumara", P.frontNumber), color, outline);
     // Voleybolda şorta logo ve numara eklenmez
     const shortsItems = !state.cfg.noShortsItems && sport() !== "voleybol";
     if (shortsItems && isOn("shorts-logo") && shortsLogo) drawInBox(gs, shortsLogo, P.shortsLogo);
-    if (shortsItems && isOn("shorts-number") && num) textInBox(gs, num, "NoraNumara", P.shortsNumber, sizeInBox(g, num, "NoraNumara", P.shortsNumber), color);
+    if (shortsItems && isOn("shorts-number") && num) textInBox(gs, num, "NoraNumara", P.shortsNumber, sizeInBox(g, num, "NoraNumara", P.shortsNumber), color, outline);
     // Şortta numaranın üstünde, göğüsteki Nora ile aynı boyda Nora logosu
     if (shortsItems && state.samples.right) {
       const n = P.shortsNumber;
       drawInBox(gs, state.samples.right, at(P.logoRight, n.x + n.w / 2, n.y - n.h * 0.1 - P.logoRight.h / 2));
     }
+  }
+
+  // Katalog modelinin fotoğrafı: alttaki iletişim şeridi ve afiş yazıları dışarıda kalır
+  const PHOTO_BOTTOM = { "FK-027": 0.76, "FK-031": 0.76 };
+  function renderPhoto() {
+    const { img, code } = state.catalog, bottom = img.naturalHeight * (PHOTO_BOTTOM[code] || 0.86);
+    const s = Math.max(W / img.naturalWidth, H / bottom), w = W / s, h = H / s;
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(img, (img.naturalWidth - w) / 2, (bottom - h) / 2, w, h, 0, 0, W, H);
+    state.frames = state.zones = null;
+    applyView();
+    form.dispatchEvent(new Event("forma-render"));
+  }
+
+  // Baskısız model görseli (tools/model-hazirla.py, 1650 × 1330): desen, yaka ve şort görselde sabittir,
+  // üstüne yalnızca baskılar çizilir. Bütün modeller aynı kalıpta olduğundan baskı yerleri ortaktır.
+  const MODEL = {
+    w: 1650, h: 1330, front: [32, 24, 802, 1304], back: [804, 24, 1618, 1300], shorts: [130, 940, 662, 1304],
+    hems: [[170, 933, 416, 966, 664, 933], [982, 930, 1230, 966, 1478, 930]],
+    layout: {
+      logoRight: { x: 244, y: 263, w: 74, h: 56 },
+      logoLeft: { x: 508, y: 236, w: 110, h: 110 },
+      sponsor: { x: 235, y: 380, w: 360, h: 130 },
+      club: { x: 1040, y: 172, w: 390, h: 66 },
+      number: { x: 1080, y: 290, w: 315, h: 320 },
+      player: { x: 1040, y: 660, w: 390, h: 66 },
+      shortsLogo: { x: 180, y: 1154, w: 92, h: 98 },
+      shortsNumber: { x: 541, y: 1137, w: 110, h: 115 },
+    },
+  };
+  const hiddenLayer = document.createElement("canvas").getContext("2d");
+  function renderModel() {
+    const noShorts = hideShorts(), socks = !noShorts && Boolean(state.socks[val("socks")]);
+    const s = (W * 0.96) / MODEL.w, ox = (W - MODEL.w * s) / 2, oy = socks ? H * 0.01 : (H - MODEL.h * s) / 2;
+    const g = gar.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    g.save();
+    g.setTransform(s, 0, 0, s, ox, oy);
+    if (noShorts) {
+      // Yalnızca formalar: etek kavisinin altı kesilir
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, MODEL.hems[0][1]);
+      for (const [x0, y0, cx, cy, x1, y1] of MODEL.hems) { g.lineTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); }
+      g.lineTo(MODEL.w, MODEL.hems[1][5]); g.lineTo(MODEL.w, 0); g.closePath(); g.clip();
+    }
+    g.imageSmoothingQuality = "high";
+    g.drawImage(state.catalog.img, 0, 0, MODEL.w, MODEL.h);
+    drawPrints(g, g, noShorts ? hiddenLayer : g, MODEL.layout, true);
+    g.restore();
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = W * 0.016; ctx.shadowOffsetY = H * 0.007;
+    ctx.drawImage(gar, 0, 0);
+    ctx.restore();
+    const at = (x, y) => [(ox + x * s) / W, (oy + y * s) / H];
+    if (!noShorts) drawSocks((at(...MODEL.shorts)[0] + at(MODEL.shorts[2], 0)[0]) / 2 * W, at(0, MODEL.shorts[3])[1] * H);
+    const frame = ([x0, y0, x1, y1]) => [...at(x0, y0), ...at(x1, noShorts ? Math.min(y1, 960) : y1)];
+    const bottom = socks ? 0.98 : 0;
+    const on = frame(MODEL.front), arka = frame(MODEL.back);
+    on[3] = Math.max(on[3], bottom);
+    state.frames = { on, arka, takim: [on[0], on[1], arka[2], on[3]] };
+    state.zones = Object.fromEntries(Object.entries(MODEL.layout).map(([id, b]) => [id, [...at(b.x, b.y), ...at(b.x + b.w, b.y + b.h)]]));
+    state.frames.gogus = [on[0], on[1], on[2], state.zones.sponsor[3] + 0.06];
+    applyView();
+    form.dispatchEvent(new Event("forma-render"));
+  }
+
+  function render() {
+    if (state.catalog) { (state.catalog.kind === "model" ? renderModel : renderPhoto)(); return; }
+    const A = state.analysis; if (!A || !state.pattern) return;
+    const { boxes } = A, noShorts = hideShorts();
+    const [sx0, sy0, sx1, sy1] = boxes.shorts;
+    const solid = state.mainColor;
+    const g = tex.getContext("2d", { willReadFrequently: true });
+    g.clearRect(0, 0, W, H);
+    g.filter = "blur(0.6px)"; // vektör desenin keskin kenarlarını kumaşa yaklaştırır
+    // Ön ve arka ayrı katmanlarda: görüntüde ön kol ile arka parçanın kutuları üst üste
+    // bindiğinden tek katmanda arka desen ön kolun üzerine yazılıyordu
+    const gb = texBack.getContext("2d", { willReadFrequently: true });
+    gb.clearRect(0, 0, W, H);
+    gb.filter = "blur(0.6px)";
+    drawCover(g, state.pattern, boxes.front, state.cfg.frontAnchor); drawCover(gb, state.pattern, boxes.back);
+    g.filter = "none"; gb.filter = "none";
+    // Şort ayrı katmanda düz renk: kavisli etekte şort dikdörtgeni formanın alt kısmını kesiyordu
+    const gs = texShorts.getContext("2d", { willReadFrequently: true });
+    gs.fillStyle = val("shorts-color") || `rgb(${solid.join(",")})`; gs.fillRect(0, 0, W, H);
+
+    drawPrints(g, gb, gs, state.P);
 
     // Birleştirme: bükülmüş doku × gölge + sıcak parlaklık, ardından canlılık
     const tf = g.getImageData(0, 0, W, H).data, tb = gb.getImageData(0, 0, W, H).data, ts = gs.getImageData(0, 0, W, H).data;
@@ -719,7 +785,7 @@
     state.frames = { on: [fx0 / W, fy0 / H, fx1 / W, (sockBox ? Math.max(fy1, sockBox.y + sockBox.h) : fy1) / H], arka: [bx0 / W, by0 / H, bx1 / W, by1 / H] };
     // Baskı alanlarının tuvaldeki yeri (0–1 arası): formanın üstündeki + işaretleri buraya konur
     const zone = (b) => { const [x, y] = map(b.x, b.y); return [x / W, y / H, (x + b.w * scale) / W, (y + b.h * scale) / H]; };
-    state.zones = Object.fromEntries(Object.entries(P).map(([id, b]) => [id, zone(b)]));
+    state.zones = Object.fromEntries(Object.entries(state.P).map(([id, b]) => [id, zone(b)]));
     const F = state.frames;
     F.gogus = [F.on[0], F.on[1], F.on[2], Math.min(1, state.zones.sponsor[3] + 0.06)];
     applyView();
@@ -729,14 +795,30 @@
   // Görünüm: kanvas CSS ile seçilen parçaya yakınlaştırılır (kaydedilen görsel her zaman tam takımdır)
   function applyView() {
     const f = state.frames?.[stage.dataset.view];
+    view.style.clipPath = "";
     if (!f) { view.style.transform = ""; return; }
+    view.style.transformOrigin = "0 0";
+    if (state.catalog) {
+      // Model görseli enine geniş: tuvalin karesine değil ekrandaki alana sığdırılır, Ön ve Arka'da yalnız o yüz görünür
+      const name = stage.dataset.view, [x0, y0, x1, y1] = f, w = view.offsetWidth, h = view.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+      const phone = sw < 700, both = name === "takim", top = phone && both ? 50 : sh * 0.04, bottom = phone && both ? 6 : sh * 0.04;
+      const s = Math.min(sw * 0.94 / (w * (x1 - x0)), (sh - top - bottom) / (h * (y1 - y0)), 3);
+      // Telefonda tek yüz biraz solda durur, görünüm düğmeleri şort numarasını örtmez
+      const cx = sw * (phone && !both ? 0.42 : 0.5), cy = top + (sh - top - bottom) / 2;
+      const tx = (cx - view.offsetLeft) / w - s * (x0 + x1) / 2, ty = (cy - view.offsetTop) / h - s * (y0 + y1) / 2;
+      view.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${s.toFixed(3)})`;
+      const middle = (state.frames.on[2] + state.frames.arka[0]) * 50;
+      if (!both) view.style.clipPath = name === "arka" ? `inset(0 0 0 ${middle}%)` : `inset(0 ${100 - middle}% 0 0)`;
+      return;
+    }
     const pad = 0.035, [x0, y0, x1, y1] = f;
     const s = Math.min(2.4, 1 / Math.max(x1 - x0 + pad * 2, y1 - y0 + pad * 2));
     const tx = Math.min(0, Math.max(1 - s, 0.5 - s * ((x0 + x1) / 2)));
     const ty = Math.min(0, Math.max(1 - s, 0.5 - s * ((y0 + y1) / 2)));
-    view.style.transformOrigin = "0 0";
     view.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${s.toFixed(3)})`;
   }
+  // Ekran döndüğünde görünüm yeniden sığdırılır, + işaretleri de yerine oturur
+  new ResizeObserver(() => { if (state.catalog) { applyView(); form.dispatchEvent(new Event("forma-render")); } }).observe(stage);
   form.formaZones = () => state.zones || null;
   form.formaView = (name) => { stage.dataset.view = name; applyView(); };
 
@@ -786,13 +868,13 @@
   // Yükleme sürerken yeni seçim yapılırsa eskisi atılır.
   let request = 0;
   async function applyDesign() {
-    const current = ++request, kind = mode(), code = val("pattern-code");
+    const current = ++request, kind = mode(), code = val("pattern-code"), catalogKind = kind === "model" || kind === "photo";
     try {
       const slow = setTimeout(() => { if (current === request) say("Forma hazırlanıyor…"); }, 200);
-      const [img] = await Promise.all([kind === "gallery" ? patternImage(code) : kind === "photo" && loadImage(`/assets/models/${code.toLowerCase()}.webp`), useCollar(mockupKey())]).finally(() => clearTimeout(slow));
+      const [img] = await Promise.all([kind === "gallery" ? patternImage(code) : catalogKind && loadImage(kind === "model" ? `${ASSETS}model/${code.toLowerCase()}.webp` : `/assets/models/${code.toLowerCase()}.webp`), useCollar(mockupKey())]).finally(() => clearTimeout(slow));
       if (current !== request) return;
-      state.photo = kind === "photo" ? { img, code } : null;
-      if (kind === "photo") state.patternCode = code;
+      state.catalog = catalogKind ? { kind, img, code } : null;
+      if (catalogKind) state.patternCode = code;
       else if (kind === "gallery") setPattern(img, code);
       else if (kind === "color") applyColorModel();
       else customPattern();

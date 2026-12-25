@@ -1,5 +1,21 @@
 [
   {
+    "id": "FK-101",
+    "name": "FK-101 Futbol Forma Modeli",
+    "sport": "futbol",
+    "category": "Futbol Forması",
+    "image": "/assets/models/fk-101.webp",
+    "design": true,
+    "collar": "V yaka",
+    "alt": "FK-101 turuncu zemin üzerinde siyah leke desenli, V yakalı futbol forması ve siyah şort modeli",
+    "colors": "turuncu, siyah",
+    "pattern": "leke desen",
+    "summary": "FK-101, turuncu zemine dağılan siyah lekelerle sert ve enerjik bir görünüm sunar. Desen ön, arka ve kollarda devam eder; siyah şortun yanlarında aynı desenden şerit var.",
+    "featured": true,
+    "label": "Turuncu Siyah Leke Desenli",
+    "story": "V yaka ve yaka bandı siyah, şortla bütünlük kurar. Beyaz isim ve numara siyah kenarla basıldığı için desenin üstünde uzaktan okunur. Takım logosu göğse ve şorta, reklam göğsün ortasına yerleşir."
+  },
+  {
     "id": "FK-001",
     "name": "FK-001 Futbol Forma Modeli",
     "sport": "futbol",

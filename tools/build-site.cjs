@@ -353,8 +353,9 @@ function modelImageAttributes(model, sizes) {
     model.id === "FK-007"
       ? ` srcset="/assets/models/fk-007-640.webp 640w, /assets/models/fk-007.webp 1000w" sizes="${sizes}"`
       : "";
-  const width = model.id === "FK-007" ? 1000 : 640;
-  const height = model.id === "FK-007" ? 1250 : 800;
+  // Baskısız görseli de olan modeller ("design") tools/model-hazirla.py ile 1000 × 1200 hazırlanır
+  const width = model.design || model.id === "FK-007" ? 1000 : 640;
+  const height = model.design ? 1200 : model.id === "FK-007" ? 1250 : 800;
   return { responsive, width, height };
 }
 
@@ -372,7 +373,7 @@ function modelCard(model, eager = false) {
     voleybol: "Renk, logo, isim ve numara uygulamalarıyla takımına uyarla.",
   };
   const sportLabel = sportLabels[model.sport] || model.category;
-  const cardCopy = sportCopy[model.sport] || "Renk ve baskı detaylarını takımına göre kişiselleştir.";
+  const cardCopy = model.design ? "Logo, takım adı, isim ve numaranı ekle, sahaya hazırla." : sportCopy[model.sport] || "Renk ve baskı detaylarını takımına göre kişiselleştir.";
   const badge = model.featured ? "Öne çıkan" : "Takıma özel";
   const image = modelImageAttributes(
     model,
@@ -401,7 +402,7 @@ function modelCard(model, eager = false) {
       </div>
       <p class="model-card__summary">${escapeHtml(cardCopy)}</p>
       <ul class="model-card__features" aria-label="Kişiselleştirme seçenekleri">
-        <li>Renk uyarlama</li>
+        <li>${model.design ? "Hazır tasarım" : "Renk uyarlama"}</li>
         <li>Logo · isim · numara</li>
       </ul>
       <div class="model-card__actions">
@@ -897,7 +898,7 @@ function designTool() {
   const hidden = ["sport", "collar", "scope", "pattern-code", "main-color", "accent-color", "shorts-color", "socks", "text-color", "back-text", "sponsor-text"];
   const checks = ["logo-left-none", "logo-left-alt", "logo-right-none", "sponsor-none", "has-name", "has-number", "shorts-logo", "shorts-number"];
   const files = ["logo-left", "logo-right", "sponsor", "design"];
-  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" data-models="${models.map(({ id }) => id).join(",")}" aria-label="Forma tasarlama aracı" novalidate>
+  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" data-models="${models.map(({ id }) => id).join(",")}" data-designs="${models.filter(({ design }) => design).map(({ id, collar }) => `${id}:${collar}`).join("|")}" aria-label="Forma tasarlama aracı" novalidate>
         <div class="ft-stage" data-preview-stage data-view="takim">
           <canvas class="ft-canvas" width="1848" height="1888" role="img" aria-label="Seçimlerine göre forma ve şort önizlemesi"></canvas>
           <p class="ft-status" data-preview-status role="status">Forma hazırlanıyor…</p>
@@ -960,7 +961,7 @@ for (const model of models) {
   const heading = `${model.id} ${model.label} ${config.label} Forması`;
   const minimum = minimumLabel(model.sport);
   const isVolleyball = model.sport === "voleybol";
-  const description = `${model.id} ${`${model.label} ${config.label} Forması`.toLocaleLowerCase("tr-TR")}: ${isVolleyball ? `${COMMERCE.minVolleyball} adetten` : `şortlu set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`}. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım.`;
+  const description = `${model.id} ${`${model.label} ${config.label} Forması`.toLocaleLowerCase("tr-TR")}: ${isVolleyball ? `${COMMERCE.minVolleyball} adetten` : `şortlu set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`}. ${model.design ? "Logo" : "Renk, logo"}, isim ve numara takımına göre; ücretsiz tasarım.`;
   const offerMessage = `Merhaba, ${model.id} (${config.label}) modeli için teklif almak istiyorum.\nÜrün: ${isVolleyball ? "tek üst forma" : "forma + şort"}\nAdet: ${COMMERCE.minSet}`;
 
   writePage(route, {
@@ -990,7 +991,7 @@ for (const model of models) {
           {
             "@type": "PropertyValue",
             name: "Kişiselleştirme",
-            value: "Renk, logo, sponsor, isim ve numara",
+            value: `${model.design ? "Logo" : "Renk, logo"}, sponsor, isim ve numara`,
           },
         ],
         offers: {
@@ -1052,14 +1053,14 @@ for (const model of models) {
               <div><dt>Minimum sipariş</dt><dd>${minimum}</dd></div>
               <div><dt>Ürün kapsamı</dt><dd>${escapeHtml(config.scope)}</dd></div>
             </dl>
-            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında tamamla. Model kodu siparişine eklenir.</p></div>
+            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> ${model.design ? "Logonu, takım adını" : "Renkleri, logonu"}, isim-numarayı ve oyuncu listesini tasarım aracında tamamla. Model kodu siparişine eklenir.</p></div>
             <p class="product-detail__note">Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta. İmalat süresi tasarım onayından sonra 5–7 iş günüdür.</p>
             <div class="product-detail__accordions">
               <details open><summary>Model ve ürün bilgileri</summary><div><ul><li>Model kodu: ${model.id}</li><li>Branş: ${escapeHtml(config.label)}</li><li>Ürün kapsamı: ${escapeHtml(config.scope)}</li><li>Minimum sipariş: ${minimum}</li></ul></div></details>
-              <details><summary>Kişiselleştirme seçenekleri</summary><div><ul><li>Takım renkleri</li><li>Logo ve sponsor</li><li>Oyuncu ismi ve forma numarası</li><li>Beden dağılımı</li></ul></div></details>
+              <details><summary>Kişiselleştirme seçenekleri</summary><div><ul><li>${model.design ? "Takım adı" : "Takım renkleri"}</li><li>Logo ve sponsor</li><li>Oyuncu ismi ve forma numarası</li><li>Beden dağılımı</li></ul></div></details>
               <details><summary>Üretim ve teslimat süreci</summary><div><p>Tasarım onaylandıktan sonra imalat 5–7 iş günü sürer. Ardından sipariş kargoyla Türkiye geneline gönderilir; kargo süresi buna dahil değildir.</p></div></details>
               <details><summary>Beden ve bakım bilgisi</summary><div><p>Çocuk ve yetişkin beden seçenekleri ile kullanılacak ürüne uygun bakım talimatları sipariş öncesinde doğrulanır.</p></div></details>
-              <details><summary>Ürün açıklaması</summary><div><p>${escapeHtml(model.summary)} Görseldeki model takım renklerine ve kimlik öğelerine göre yeniden ele alınabilir.</p></div></details>
+              <details><summary>Ürün açıklaması</summary><div><p>${escapeHtml(model.summary)}${model.design ? "" : " Görseldeki model takım renklerine ve kimlik öğelerine göre yeniden ele alınabilir."}</p></div></details>
             </div>
             <div class="product-detail__trust" aria-label="Sipariş avantajları"><span>${minimum}</span><span>Ücretsiz tasarım desteği</span><span>Tasarım onayı</span></div>
           </div>
@@ -1076,9 +1077,9 @@ for (const model of models) {
       </section>
       <section class="product-information">
         <div class="container">
-          ${sectionIntro("Ürün bilgileri", `${model.id} modelini takım renklerine uyarla`, "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
+          ${sectionIntro("Ürün bilgileri", `${model.id} modelini ${model.design ? "takımına" : "takım renklerine"} uyarla`, "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
           <div class="product-information__grid">
-            <article><span>01</span><h3>Renk uyarlama</h3><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p></article>
+            <article><span>01</span>${model.design ? "<h3>Hazır tasarım</h3><p>Desen, renk ve yaka görseldeki gibi basılır.</p>" : "<h3>Renk uyarlama</h3><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p>"}</article>
             <article><span>02</span><h3>Takım kimliği</h3><p>Arma, sponsor, oyuncu ismi ve forma numarası tasarıma eklenebilir.</p></article>
             <article><span>03</span><h3>Beden planı</h3><p>Oyuncu listesi ve beden dağılımı üretim onayından önce birlikte kontrol edilir.</p></article>
             <article><span>04</span><h3>Tasarım onayı</h3><p>Hazırlanan takım görünümü onaylanmadan üretime başlanmaz.</p></article>
@@ -1100,7 +1101,7 @@ for (const model of models) {
         <div class="container product-faq__grid">
           ${sectionIntro("Sık sorulanlar", `${model.id} hakkında merak edilenler`, "Ürüne ve güncel üretim planına göre değişebilecek bilgiler sipariş görüşmesinde doğrulanır.")}
           <div class="faq-list">
-            <details open><summary>Bu modelin renkleri değiştirilebilir mi?</summary><div><p>Evet. Model takımının ana ve yardımcı renklerine göre tasarım aşamasında yeniden düzenlenebilir.</p></div></details>
+            ${model.design ? "<details open><summary>Bu modelde neleri değiştirebilirim?</summary><div><p>Logo, reklam, takım adı, isim ve numara sana özel olur. Desen, renk ve yaka görseldeki gibi basılır.</p></div></details>" : "<details open><summary>Bu modelin renkleri değiştirilebilir mi?</summary><div><p>Evet. Model takımının ana ve yardımcı renklerine göre tasarım aşamasında yeniden düzenlenebilir.</p></div></details>"}
             <details><summary>İsim, numara, logo ve sponsor eklenebilir mi?</summary><div><p>Evet. Oyuncu ismi, forma numarası, takım arması ve sponsor görselleri tasarım onayına eklenebilir.</p></div></details>
             <details><summary>Güncel forma fiyatları nerede?</summary><div><p>Üst forma, forma + şort ve çorap fiyatlarını Fiyatlar sayfasında görebilirsin.</p></div></details>
           </div>
