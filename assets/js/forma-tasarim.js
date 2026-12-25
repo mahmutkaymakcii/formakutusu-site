@@ -356,8 +356,8 @@
     // Model görselinde Ön ve Arka seçiliyken yalnız o yüz görünür, işaretler de öyle
     const view = stage.dataset.view, hidden = (zone) => designed() && view !== "takim" && (zone === "club") !== (view === "arka");
     $("spots").innerHTML = spots.filter(([zone, , , done]) => zones[zone] && !done && !hidden(zone)).map(([zone, target, label]) => {
-      const [x0, y0, x1, y1] = zones[zone], club = zone === "club"; // takım adında işaret yazının sağ üst köşesinde
-      const x = canvas.offsetLeft + w * (tx / 100 + scale * (club ? x1 : (x0 + x1) / 2)), y = canvas.offsetTop + h * (ty / 100 + scale * (club ? y0 : (y0 + y1) / 2));
+      const [x0, y0, x1, y1] = zones[zone], club = zone === "club"; // takım adında işaret yazının üstünde, harfleri örtmez
+      const x = canvas.offsetLeft + w * (tx / 100 + scale * (x0 + x1) / 2), y = canvas.offsetTop + h * (ty / 100 + scale * (club ? y0 : (y0 + y1) / 2)) - (club ? 22 : 0);
       const outside = x < 12 || x > stage.clientWidth - 12 || y < 12 || y > stage.clientHeight - 12;
       return outside ? "" : `<button type="button" class="ft-spot" data-tool="${target}" aria-label="${label}" style="left:${x}px;top:${y}px"><i>+</i></button>`;
     }).join("");
