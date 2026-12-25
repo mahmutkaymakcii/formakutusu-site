@@ -2829,7 +2829,7 @@ a.contact-info__card:hover {
   .final-cta { padding-bottom: 42px; }
   .final-cta__inner { padding: 30px 23px; }
   .final-cta__inner > div { width: 100%; min-width: 0; }
-  .final-cta h2 { max-width: 100%; overflow-wrap: anywhere; }
+  .final-cta h2 { max-width: 100%; font-size: clamp(22px, 7.4vw, 35px); overflow-wrap: normal; }
   .final-cta .button-row { display: grid; width: 100%; }
   .final-cta .button { width: 100%; }
 }
