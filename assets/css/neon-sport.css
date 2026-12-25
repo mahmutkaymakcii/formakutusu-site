@@ -290,6 +290,11 @@ body.home-v2 .fk-promo--dark {
   background: linear-gradient(135deg, #11151c, #191227);
 }
 
+body.home-v2 .fk-promo--dark img {
+  -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 46%);
+  mask-image: linear-gradient(90deg, transparent 4%, #000 46%);
+}
+
 body.home-v2 .fk-promo--photo {
   color: var(--text);
 }
@@ -2932,6 +2937,27 @@ body .mobile-cta.mobile-cta--pair {
 
   .model-card__badge:not(.model-card__badge--signal) {
     display: none;
+  }
+
+  /* Ön + arka takım görselinde kalp ve etiket formayı örtmesin */
+  .model-card--kit .model-card__badges {
+    display: none;
+  }
+
+  .model-card--kit .favorite-button {
+    top: 0;
+    right: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-color: transparent;
+    background: radial-gradient(circle, rgb(8 10 14 / 70%) 0 0.95rem, transparent 1rem);
+    box-shadow: none;
+    font-size: 1rem;
+    backdrop-filter: none;
+  }
+
+  .model-card--kit .favorite-button[aria-pressed="true"] {
+    background: radial-gradient(circle, var(--volt) 0 0.95rem, transparent 1rem);
   }
 
   .model-card__body {

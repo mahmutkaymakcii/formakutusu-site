@@ -77,9 +77,9 @@
   const LOGOS = [["logo-left", "Sol göğüs logosu"], ["logo-right", "Sağ göğüs logosu"], ["sponsor", "Forma önü reklam"]];
   const colorName = (list, value) => list.find(([v]) => v === value)?.[1] || "";
 
-  // Hazır desen kodları branşa göre (FK-B basketbol, FK-V voleybol, diğerleri futbol)
+  // Hazır desen kodları branşa göre (FK-B basketbol, FK-V voleybol); futbolda bunların yerini hazır modeller alır
   const patterns = { futbol: [], basketbol: [], voleybol: [] };
-  const patternSport = (code) => ({ B: "basketbol", V: "voleybol" })[code.split("-")[1][0]] || "futbol";
+  const patternSport = (code) => ({ B: "basketbol", V: "voleybol" })[code.split("-")[1]?.[0]] || "futbol";
   form.dataset.patterns.split(",").forEach((code) => patterns[patternSport(code)].push(code));
   const knownPattern = (code) => patterns[patternSport(code)].includes(code);
 
@@ -87,16 +87,16 @@
   // görselleri farklı), o yüzden ayrı tutulur. Düz deseni olan model forma üstünde tasarlanır; olmayanın
   // fotoğrafı gösterilir, logo ve yazılar siparişe eklenir.
   const catalog = form.dataset.models.split(",");
-  const CATALOG_PANELS = { "FK-001": "FK-001", "FK-002": "FK-F-075", "FK-005": "FK-V-030", "FK-009": "FK-F-083", "FK-B-003": "FK-B-023", "FK-B-010": "FK-V-026" };
+  const CATALOG_PANELS = { "FK-B-003": "FK-B-023", "FK-B-010": "FK-V-026" };
   const modelPath = (code) => `/modeller/${code.toLowerCase()}/`;
-  // Baskısız ön + arka görseli olan modeller ("design" alanı, assets/data/models.json) ve yakaları: "FK-101:V yaka|…"
+  // Futbolun hazır modelleri: baskısız ön + arka görselleri vardır; kod ve yaka: "FK-101:V yaka|…"
   const COLLAR_OF = Object.fromEntries(form.dataset.designs.split("|").filter(Boolean).map((item) => item.split(":")));
   const DESIGNS = Object.keys(COLLAR_OF);
   const designed = (d = design) => d.kind === "catalog" && Boolean(COLLAR_OF[d.ref]);
   const photoOnly = (d = design) => d.kind === "catalog" && !designed(d) && !CATALOG_PANELS[d.ref];
 
   const newDesign = () => ({
-    sport: "futbol", collar: "Sıfır yaka", kind: "color", model: "FK-R-02", pattern: patterns.futbol[0], main: "#14254f", accent: "#d4af37",
+    sport: "futbol", collar: "Sıfır yaka", kind: "color", model: "FK-R-02", pattern: "", main: "#14254f", accent: "#d4af37",
     product: "takim", shorts: "", shortsLogo: true, shortsNumber: true, socks: "siyah",
     text: "#ffffff", club: "", sponsor: "", flag: false, names: true, numbers: true, ref: "", files: {}, looks: {},
   });
@@ -114,8 +114,9 @@
     const base = newDesign();
     for (const key of Object.keys(base)) if (key !== "files" && key !== "looks" && typeof saved[key] === typeof base[key]) base[key] = saved[key];
     if (!catalog.includes(base.ref)) base.ref = "";
-    if (base.kind === "upload" || (base.kind === "catalog" && !base.ref)) base.kind = "color";
-    if (SPORTS[base.sport] && FM.isModel(base.model) && PRODUCTS[base.product] && patterns[base.sport].includes(base.pattern)) design = base;
+    if (base.sport === "futbol") base.pattern = "";
+    if (base.kind === "upload" || (base.kind === "catalog" && !base.ref) || (base.kind === "gallery" && !base.pattern)) base.kind = "color";
+    if (SPORTS[base.sport] && FM.isModel(base.model) && PRODUCTS[base.product] && (base.sport === "futbol" || patterns[base.sport].includes(base.pattern))) design = base;
   }
 
   let noticeTimer;
@@ -174,11 +175,12 @@
   // Branş değişince o branşın deseni gelir; voleybolda sipariş tek üst üzerinden yapılır
   const sportDefaults = (sport) => ({
     sport,
-    ...(patternSport(design.pattern) === sport ? {} : { pattern: patterns[sport][0] }),
+    ...(patternSport(design.pattern) === sport ? {} : { pattern: patterns[sport][0] || "" }),
     ...(design.sport === sport ? {} : sport === "voleybol" ? { product: "ust" } : design.sport === "voleybol" && design.product === "ust" ? { product: "takim" } : {}),
   });
   function changeSport(sport) {
-    change({ ...sportDefaults(sport), ...(design.kind === "catalog" ? { kind: "gallery" } : {}), ref: "" });
+    const ready = design.kind === "catalog" || design.kind === "gallery";
+    change({ ...sportDefaults(sport), ref: "", ...(!ready ? {} : sport === "futbol" ? { kind: "catalog", ref: DESIGNS[0] } : { kind: "gallery" }) });
     if (tool === "yaka" && sport !== "futbol") openTool("desen");
   }
 
@@ -235,7 +237,7 @@
       const cards = {
         catalog: () => `<span class="ft-card" aria-pressed="true"><img src="/assets/models/${design.ref.toLowerCase()}.webp" alt="" width="640" height="800"></span><small class="ft-hint">${photoOnly() ? "Logonu, takım adını ve yazı rengini ekle. Bu modele biz yerleştirir, üretimden önce onayına göndeririz." : "Seçtiğin model formada. Logonu ve yazılarını ekleyebilirsin."}</small>`,
         color: () => FM.MODELS.map((m) => `<button type="button" class="ft-card" data-set="model" data-value="${m.code}" ${pressed(m.code === design.model)} aria-label="${escape(m.name)}" title="${escape(m.name)}"><canvas width="132" height="160" data-thumb="${m.code}"></canvas></button>`).join(""),
-        gallery: () => (design.sport === "futbol" ? DESIGNS : []).map((code) => `<button type="button" class="ft-card" data-model="${code}" ${pressed(designed() && code === design.ref)} aria-label="${code}" title="${code}"><img src="/assets/onizleme/model/${code.toLowerCase()}-k.webp" alt="" loading="lazy" width="240" height="288"></button>`).join("") + patterns[design.sport].map((code) => `<button type="button" class="ft-card" data-set="pattern" data-value="${code}" ${pressed(design.kind === "gallery" && code === design.pattern)} aria-label="${code}" title="${code}"><img src="/assets/onizleme/desen/${code.toLowerCase()}-k.jpg" alt="" loading="lazy" width="131" height="180"></button>`).join(""),
+        gallery: () => (design.sport === "futbol" ? DESIGNS : []).map((code) => `<button type="button" class="ft-card" data-model="${code}" ${pressed(designed() && code === design.ref)} aria-label="${code}" title="${code}"><img src="/assets/models/${code.toLowerCase()}-240.webp" alt="" loading="lazy" width="240" height="288"></button>`).join("") + patterns[design.sport].map((code) => `<button type="button" class="ft-card" data-set="pattern" data-value="${code}" ${pressed(design.kind === "gallery" && code === design.pattern)} aria-label="${code}" title="${code}"><img src="/assets/onizleme/desen/${code.toLowerCase()}-k.jpg" alt="" loading="lazy" width="131" height="180"></button>`).join(""),
         upload: () => fileList("design").map((file, i) => `<div class="ft-upload">${thumb(file)}<button type="button" class="ft-remove" data-remove="design" data-index="${i}" aria-label="${escape(file.name)} dosyasını kaldır">×</button></div>`).join("")
           + (fileList("design").length < MAX_DESIGNS ? `<label class="ft-upload"><b>+</b><span>Desen yükle</span><input type="file" data-upload="design" multiple ${ACCEPT}></label>` : "")
           + (fileList("design").length ? "" : '<small class="ft-hint">Desenin ya da tasarım görselin formaya giydirilir. En fazla 5 dosya, ilki formada görünür.</small>'),
@@ -380,7 +382,7 @@
     else if (set === "keeperColor") { order.keeperColor = value; drawOrder(); }
     else if (model) { if (!designed() || design.ref !== model) change({ kind: "catalog", ref: model }); }
     // Futbolda "Hazır desen" yeni modellerle açılır
-    else if (set === "kind" && value === "gallery" && design.sport === "futbol" && DESIGNS.length) { if (!designed() && design.kind !== "gallery") change({ kind: "catalog", ref: DESIGNS[0] }); }
+    else if (set === "kind" && value === "gallery" && design.sport === "futbol") { if (!designed()) change({ kind: "catalog", ref: DESIGNS[0] }); }
     else if (set === "pattern") { if (design.kind !== "gallery" || design.pattern !== value) change({ kind: "gallery", pattern: value }); }
     else if (set && design[set] !== value) change({ [set]: value });
     else if (remove) {

@@ -314,6 +314,7 @@ try {
       if (ids.has(model.id)) addError(modelsFile, `Yinelenen model kodu: ${model.id}.`);
       ids.add(model.id);
       if (!model.image || !internalTargetExists(model.image)) addError(modelsFile, `${model.id || index}: model görseli bulunamadı: ${model.image || "yok"}.`);
+      if (model.collar && !internalTargetExists(`/assets/onizleme/model/${model.id.toLowerCase()}.webp`)) addError(modelsFile, `${model.id}: tasarım aracı görseli yok (tools/model-hazirla.py).`);
       if (!model.alt?.trim()) addError(modelsFile, `${model.id || index}: alt metni eksik.`);
       if (!["futbol", "basketbol", "voleybol"].includes(model.sport)) addError(modelsFile, `${model.id || index}: geçersiz branş: ${model.sport}.`);
     }

@@ -634,9 +634,8 @@
   }
 
   // Katalog modelinin fotoğrafı: alttaki iletişim şeridi ve afiş yazıları dışarıda kalır
-  const PHOTO_BOTTOM = { "FK-027": 0.76, "FK-031": 0.76 };
   function renderPhoto() {
-    const { img, code } = state.catalog, bottom = img.naturalHeight * (PHOTO_BOTTOM[code] || 0.86);
+    const { img } = state.catalog, bottom = img.naturalHeight * 0.86;
     const s = Math.max(W / img.naturalWidth, H / bottom), w = W / s, h = H / s;
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(img, (img.naturalWidth - w) / 2, (bottom - h) / 2, w, h, 0, 0, W, H);
