@@ -1,18 +1,15 @@
 // POST /api/siparis: logoları ve forma önizlemesini tek sipariş koduyla kaydeder.
-// Gövde: 4 bayt (liste uzunluğu) + JSON [{label, name, size, clean?}] + dosyalar arka arkaya.
+// Gövde: 4 bayt (liste uzunluğu) + JSON [{label, name, size, group?}] + dosyalar arka arkaya.
 // KV bağlı değilse ya da kota dolduysa 503 döner; site bu durumda dosyaları WhatsApp'a elle ekletir.
-import { KEEP_SECONDS, MAX_FILE, MAX_FILES, MAX_TOTAL, cleanText, detectType, newCode } from "../_orders.js";
+import { GROUPS, KEEP_SECONDS, MAX_FILE, MAX_FILES, MAX_TOTAL, cleanText, detectType, newCode, visitorKey } from "../_orders.js";
 
 const HOURLY_LIMIT = 10;
 const reply = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
-// Aynı adresten saatte en çok 10 kayıt. IP adresi saklanmaz, yalnızca saatlik özeti bir saat tutulur.
+// Aynı adresten saatte en çok 10 kayıt
 async function overLimit(request, store) {
-  const ip = request.headers.get("CF-Connecting-IP") || "";
-  const hour = Math.floor(Date.now() / 3600000);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${hour}:${ip}`));
-  const key = `r:${[...new Uint8Array(digest)].slice(0, 12).map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  const key = await visitorKey("r", request);
   const used = Number(await store.get(key)) || 0;
   if (used >= HOURLY_LIMIT) return true;
   await store.put(key, String(used + 1), { expirationTtl: 3600 });
@@ -45,7 +42,7 @@ export async function onRequestPost({ request, env }) {
     if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE || offset + size > body.byteLength) return reply(400, { error: "file" });
     const type = detectType(new Uint8Array(body, offset, Math.min(size, 2048)));
     if (!type) return reply(415, { error: "type" });
-    files.push({ label: cleanText(item.label, 60) || "Dosya", name: cleanText(item.name, 100) || "dosya", size, type, ...(item.clean === true && { clean: true }), start: offset });
+    files.push({ label: cleanText(item.label, 60) || "Dosya", name: cleanText(item.name, 100) || "dosya", size, type, ...(GROUPS.includes(item.group) && { group: item.group }), start: offset });
     offset += size;
   }
   if (offset !== body.byteLength) return reply(400, { error: "format" });

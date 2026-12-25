@@ -558,6 +558,7 @@
     back.addColorStop(0, "#f3f4f6"); back.addColorStop(1, "#c9cdd4");
     g.fillStyle = back; g.fillRect(0, 0, size, size);
     g.drawImage(canvas, 0, 0, size, size);
+    form.formaWatermark?.(g, size, size);
   }
 
   // Sipariş ekranı açıkken geri tuşu tasarıma döner
@@ -600,18 +601,7 @@
   $("counts").addEventListener("input", (event) => { const key = event.target.dataset.countInput; if (key) { setCount(key, event.target.value); drawOrder(true); } });
   $("counts").addEventListener("change", () => drawOrder());
 
-  // Görseli kaydet: telefonda paylaşım menüsü açılır, desteklenmiyorsa görsel indirilir
-  $("save-image").addEventListener("click", async () => {
-    const file = await form.formaPreview?.().catch(() => null);
-    if (!file) return;
-    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "Forma Kutusu tasarımım" }); return; }
-      catch (error) { if (error?.name === "AbortError") return; }
-    }
-    const url = URL.createObjectURL(file);
-    Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  });
+  $("summary-image").addEventListener("contextmenu", (event) => event.preventDefault());
 
   // ---------------------------------------------------------------------------
   // WhatsApp mesajı ve gönderim
@@ -685,12 +675,12 @@
   async function saveOrderFiles(files) {
     const total = (list) => list.reduce((sum, { file }) => sum + file.size, 0);
     // Sınır aşılırsa önce temizlenmiş kopyalardan vazgeçilir; müşterinin dosyaları her zaman önceliklidir
-    if (total(files) > MAX_ORDER_UPLOAD) files = files.filter(({ clean }) => !clean);
+    if (total(files) > MAX_ORDER_UPLOAD) files = files.filter(({ group }) => group !== "temiz");
     if (total(files) > MAX_ORDER_UPLOAD) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
-      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file, clean }) => ({ label, name: file.name, size: file.size, clean }))));
+      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file, group }) => ({ label, name: file.name, size: file.size, group }))));
       const head = new DataView(new ArrayBuffer(4));
       head.setUint32(0, list.length);
       const response = await fetch("/api/siparis", {
@@ -708,21 +698,24 @@
       clearTimeout(timer);
     }
   }
-  // Siparişle birlikte gidecek dosyalar: önizleme görseli, logolar, reklam, müşterinin deseni ve zemini
-  // temizlenmiş logolar. Orijinaller hiç değişmez; temizlenemeyen logo siparişi durdurmaz.
+  // Siparişle birlikte gidecek dosyalar. Orijinaller hiç değişmez; temizlenemeyen logo siparişi durdurmaz.
+  // group: "acik" = müşterinin de gördüğü filigranlı forma görseli, "temiz" = zemini temizlenmiş logolar,
+  // "gorsel" = filigransız forma görseli, boş = yüklenen dosya. "acik" dışındakiler şifreyle açılır.
   async function orderFiles() {
-    const preview = form.formaPreview ? await form.formaPreview().catch(() => null) : null;
+    const make = (work) => Promise.resolve(work).catch(() => null);
+    const [preview, plain] = [await make(form.formaPreview?.()), await make(form.formaPreview?.({ plain: true }))];
     const cleaned = [];
     for (const [name, label] of LOGOS) {
-      const file = await form.formaCleanLogo?.(name).catch(() => null);
+      const file = await make(form.formaCleanLogo?.(name));
       const color = colorName(TEXT_COLORS, logoLook(name).color);
-      if (file) cleaned.push({ label: color ? `${label} (${color})` : label, file, clean: true });
+      if (file) cleaned.push({ label: color ? `${label} (${color})` : label, file, group: "temiz" });
     }
     return [
-      preview && { label: "Forma önizlemesi", file: preview },
+      preview && { label: "Forma önizlemesi", file: preview, group: "acik" },
       ...LOGOS.filter(([name]) => design.files[name]).map(([name, label]) => ({ label, file: design.files[name] })),
       ...(design.kind === "upload" ? fileList("design").map((file, i) => ({ label: `Tasarım görseli ${i + 1}`, file })) : []),
       ...cleaned,
+      plain && { label: "Forma görseli", file: plain, group: "gorsel" },
     ].filter(Boolean);
   }
 
@@ -767,7 +760,7 @@
     const preview = files.find(({ label }) => label === "Forma önizlemesi")?.file;
     const photo = preview && new File([preview], `${saved?.code || "forma-kutusu"}-forma.jpg`, { type: preview.type });
     // Mesajda dosya bağlantısı varsa logolar oradan açılır; yoksa hepsi görselle birlikte gönderilir
-    const others = saved?.url ? [] : files.filter(({ file, clean }) => file !== preview && !clean).map(({ file }) => file);
+    const others = saved?.url ? [] : files.filter(({ group }) => !group).map(({ file }) => file);
     const all = [photo, ...others].filter(Boolean);
     const what = others.length ? "görselini ve dosyalarını" : "görselini";
 
@@ -806,7 +799,7 @@
       content.push(step);
       if (!canShare) content.push(...files.filter(({ file }) => others.includes(file)).map(({ label, file }) => node("p", {}, node("a", { className: "ft-link", href: URL.createObjectURL(file), download: file.name, textContent: `${label}: indir` }))));
     }
-    if (saved) content.push(node("a", { className: "ft-link", href: saved.path, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
+    if (saved) content.push(node("a", { className: "ft-link", href: saved.path, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş sayfanı aç" }));
     $("result-content").replaceChildren(...content);
     return () => messageOpened();
   }

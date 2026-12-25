@@ -918,7 +918,7 @@ function designTool() {
             <div class="ft-order__head"><button type="button" class="ft-back" id="ft-back" aria-label="Tasarıma dön">${icon("m15 5-7 7 7 7")}</button><h2 id="ft-order-title" tabindex="-1">Siparişin</h2></div>
             <div class="ft-order__scroll" id="ft-order-scroll">
               <div id="ft-order-form">
-                <div class="ft-summary"><canvas id="ft-summary-image" width="560" height="560" role="img" aria-label="Tasarımın"></canvas><div><strong id="ft-summary-model"></strong><p id="ft-summary-detail"></p><div class="ft-summary__actions"><button type="button" class="ft-link" id="ft-edit">Düzenle</button><button type="button" class="ft-link" id="ft-save-image">Görseli kaydet</button></div></div></div>
+                <div class="ft-summary"><canvas id="ft-summary-image" width="560" height="560" role="img" aria-label="Tasarımın"></canvas><div><strong id="ft-summary-model"></strong><p id="ft-summary-detail"></p><div class="ft-summary__actions"><button type="button" class="ft-link" id="ft-edit">Düzenle</button></div></div></div>
                 <h3>Kaç adet?</h3>
                 <div id="ft-counts"></div>
                 <p class="ft-issue" id="ft-issue" role="status" hidden></p>
@@ -934,7 +934,7 @@ function designTool() {
                 <label class="ft-label" for="ft-note">Sipariş notu <small>(isteğe bağlı)</small></label>
                 <textarea id="ft-note" rows="2" maxlength="500" placeholder="Teslim tarihi, özel istek…"></textarea>
                 <p class="ft-hint">Ücretsiz tasarım desteği. Onayın olmadan üretime geçilmez. Onaydan sonra 5–7 iş günü üretim. Ödeme: Havale / EFT. Kumaş: Poly Mesh. <a href="/teklif/#fiyatlar" target="_blank" rel="noopener">Fiyat ve teslimat koşulları</a></p>
-                <p class="ft-hint">Gönderdiğinde logoların ve tasarım görselin 180 gün saklanır, sonra silinir; yalnızca sipariş bağlantısını bilen açabilir. Oyuncu listesi siteye kaydedilmez, WhatsApp mesajında kalır. <a href="/kvkk-ve-gizlilik/" target="_blank" rel="noopener">Gizlilik notu</a></p>
+                <p class="ft-hint">Gönderdiğinde logoların ve tasarım görselin 180 gün saklanır, sonra silinir; sipariş bağlantısını bilen filigranlı önizlemeyi görür, dosyaları yalnızca Forma Kutusu açabilir. Oyuncu listesi siteye kaydedilmez, WhatsApp mesajında kalır. <a href="/kvkk-ve-gizlilik/" target="_blank" rel="noopener">Gizlilik notu</a></p>
               </div>
               <div class="ft-result" id="ft-result" hidden><div id="ft-result-content"></div><button type="button" class="ft-link" id="ft-result-back">Siparişi düzenle</button></div>
             </div>
@@ -1742,7 +1742,7 @@ writePage("/kvkk-ve-gizlilik/", {
     ${innerHero({ eyebrow: "Şeffaflık", title: "Dosyaların yalnızca siparişin için saklanır.", copy: "Forma tasarla aracından sipariş gönderdiğinde logoların ve tasarım görselin sipariş koduyla kaydedilir. Diğer bilgiler WhatsApp görüşmesinde senin kontrolünde iletilir.", cta: false })}
     <section class="content-section"><div class="container prose">
       <h2>WhatsApp bağlantısı nasıl çalışır?</h2><p>Sipariş bağlantısına bastığında WhatsApp açılır. Mesajı göndermek veya vazgeçmek senin kontrolündedir.</p>
-      <h2>Dosya paylaşımı</h2><p>Forma tasarla aracında “Siparişi WhatsApp'tan gönder” düğmesine bastığında yüklediğin logolar, sponsor ve desen dosyaları ile forma önizlemen Cloudflare altyapısında bir sipariş koduyla kaydedilir. Dosyalar 180 gün sonra otomatik silinir. Bu dosyaları yalnızca sipariş bağlantısını bilen kişiler açabilir; bağlantı arama motorlarına kapalıdır. Daha erken silinmesini istersen sipariş kodunla WhatsApp'tan yazman yeterli.</p>
+      <h2>Dosya paylaşımı</h2><p>Forma tasarla aracında “Siparişi WhatsApp'tan gönder” düğmesine bastığında yüklediğin logolar, sponsor ve desen dosyaları ile forma görselin Cloudflare altyapısında bir sipariş koduyla kaydedilir. Dosyalar 180 gün sonra otomatik silinir. Sipariş bağlantısını bilen kişiler yalnızca filigranlı önizlemeyi görebilir; yüklediğin dosyaları yalnızca Forma Kutusu şifreyle açabilir. Bağlantı arama motorlarına kapalıdır. Daha erken silinmesini istersen sipariş kodunla WhatsApp'tan yazman yeterli.</p>
       <h2>Oyuncu listesi</h2><p>Oyuncu isimleri, numaralar ve bedenler siteye kaydedilmez; yalnızca WhatsApp mesajının içinde bize ulaşır.</p>
       <h2>Hassas bilgiler</h2><p>Müşteri adı, telefon, adres, logo, takım listesi veya özel sipariş bilgisini web sitesinde yayınlamıyoruz. İletişim sırasında yalnızca sipariş ve üretim için gerekli bilgileri paylaşmanı öneriyoruz.</p>
       <h2>Harici hizmet</h2><p>WhatsApp, Instagram ve TikTok bağlantıları harici platformlara gider. Bu platformlardaki veri işlemleri kendi koşullarına tabidir.</p>

@@ -927,16 +927,38 @@
   // Yeniden yükleme gerektirmeyen seçimler: logo yerleri, yazılar, şort ve çorap
   form.addEventListener("design-detail", schedule);
 
-  // Sipariş gönderiminde paylaşıma eklenecek önizleme görseli
-  form.formaPreview = () => new Promise((resolve) => {
-    if (!state.ready) { resolve(null); return; }
-    const name = `${(state.patternCode || "forma").replace(/\s+/g, "-")}-onizleme.jpg`;
+  // Filigran: görselin piksellerine çapraz ve tekrarlı işlenir, sonradan kapatılabilecek ayrı bir katman değildir.
+  // Beyaz yazının koyu kenarı vardır; hem açık hem koyu formada okunur.
+  form.formaWatermark = (g, w, h) => {
+    const size = Math.max(11, Math.min(w, h) / 24), text = "FORMA KUTUSU", reach = Math.hypot(w, h) / 2;
+    g.save();
+    g.translate(w / 2, h / 2); g.rotate(-Math.PI / 7);
+    g.font = `800 ${size}px Unbounded, Manrope, sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 9;
+    g.strokeStyle = "rgba(0,0,0,.26)"; g.fillStyle = "rgba(255,255,255,.4)";
+    const stepX = g.measureText(text).width + size * 2, stepY = size * 2.9;
+    for (let row = -Math.ceil(reach / stepY); row * stepY <= reach; row++) {
+      for (let x = -Math.ceil(reach / stepX) * stepX + (row % 2 ? stepX / 2 : 0); x <= reach + stepX; x += stepX) {
+        g.strokeText(text, x, row * stepY); g.fillText(text, x, row * stepY);
+      }
+    }
+    g.restore();
+  };
+  const toJpeg = (canvas, name) => new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.9));
+
+  // Forma görseli. Müşteriye giden her kopya küçük ve filigranlıdır; { plain: true } yalnızca Forma Kutusu'nun
+  // şifreyle açtığı sipariş dosyaları için filigransız ve tam boyutta üretir.
+  form.formaPreview = async ({ plain = false } = {}) => {
+    if (!state.ready) return null;
     // Bekleyen değişiklik varsa görsel onu da içersin; tuval şeffaf olduğundan JPEG'e zemin eklenir
     if (queued) { queued = false; render(); }
-    const out = Object.assign(document.createElement("canvas"), { width: W, height: H }), c = out.getContext("2d");
-    drawBackdrop(c); c.drawImage(view, 0, 0);
-    out.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.9);
-  });
+    const k = plain ? 1 : 800 / W, w = Math.round(W * k), h = Math.round(H * k);
+    const out = Object.assign(document.createElement("canvas"), { width: w, height: h }), c = out.getContext("2d");
+    c.save(); c.scale(k, k); drawBackdrop(c); c.drawImage(view, 0, 0); c.restore();
+    if (!plain) form.formaWatermark(c, w, h);
+    return toJpeg(out, `${(state.patternCode || "forma").replace(/\s+/g, "-")}-${plain ? "forma" : "onizleme"}.jpg`);
+  };
+  view.addEventListener("contextmenu", (event) => event.preventDefault()); // filigransız çalışma tuvali kaydedilmesin
 
   // ---------------------------------------------------------------------------
   // Başlatma

@@ -12,6 +12,11 @@
 /* Önizleme */
 .ft-stage { position: relative; overflow: hidden; container-type: size; background: radial-gradient(circle at 50% 42%, #fff, transparent 62%), linear-gradient(#eef0f3, #dfe2e7 62%, #c6cad1); color: #0a0e15; }
 .ft-canvas { --ft-w: min(100cqw, 97.9cqh); --ft-shift: min((100cqw - var(--ft-w)) * .4, 2.5rem); /* branş seçimi formanın kolunu örtmesin */ position: absolute; top: calc(50% - min(102.2cqw, 100cqh) / 2); left: calc(50% - var(--ft-w) / 2 + var(--ft-shift)); width: var(--ft-w); height: auto; aspect-ratio: 1848 / 1888; transition: transform .35s ease; }
+.ft-stage, .ft-summary canvas, .ft-upload img, .ft-step img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ft-upload img, .ft-step img { pointer-events: none; }
+@media print { .ft-canvas, .ft-summary canvas, .ft-step img, .ft-upload img { display: none; } }
+/* Canlı önizlemede hafif filigran: renk seçimini bozmayacak kadar soluk, ekran görüntüsünde görünür */
+.ft-stage::after { content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='150'%3E%3Cg fill='%23fff' fill-opacity='.3' stroke='%23000' stroke-opacity='.13' stroke-width='1.6' paint-order='stroke' font-family='Arial,sans-serif' font-weight='900' font-size='16' text-anchor='middle'%3E%3Ctext transform='translate(105 40) rotate(-22)'%3EFORMA KUTUSU%3C/text%3E%3Ctext transform='translate(0 115) rotate(-22)'%3EFORMA KUTUSU%3C/text%3E%3Ctext transform='translate(210 115) rotate(-22)'%3EFORMA KUTUSU%3C/text%3E%3C/g%3E%3C/svg%3E"); }
 .ft-status { position: absolute; inset: auto 0 45%; margin: 0; color: #333c4a; font-weight: 700; text-align: center; }
 .ft-stage select { height: 2.5rem; min-height: 0; width: auto; padding: 0 1.75rem 0 .75rem; border: 0; border-radius: 1.25rem; background: #0a0e15e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c7ff2f' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right .6rem center / .9rem no-repeat; color: #fff; font-size: 1rem; font-weight: 700; appearance: none; }
 .ft-sport, .ft-history { position: absolute; z-index: 2; top: .6rem; }

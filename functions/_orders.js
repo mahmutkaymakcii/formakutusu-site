@@ -3,8 +3,10 @@
 export const KEEP_SECONDS = 180 * 24 * 60 * 60;
 export const MAX_FILE = 10 * 1024 * 1024;
 export const MAX_TOTAL = 40 * 1024 * 1024;
-// Önizleme 1 + logo 3 + müşterinin deseni 5 + temizlenmiş logo 3
-export const MAX_FILES = 12;
+// Filigranlı önizleme 1 + logo 3 + müşterinin deseni 5 + temizlenmiş logo 3 + filigransız forma görseli 1
+export const MAX_FILES = 13;
+// "acik": bağlantıyı bilen görür. "temiz", "gorsel" ve grubu olmayan (yüklenen) dosyalar giriş ister.
+export const GROUPS = ["acik", "temiz", "gorsel"];
 
 // Karıştırılan karakterler (0/O, 1/I/L, U) yok; 10 karakter tahmin edilemeyecek kadar uzun.
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -36,3 +38,41 @@ export const isPhoto = (type) => ["image/png", "image/jpeg", "image/webp"].inclu
 
 export const cleanText = (value, max) =>
   String(value ?? "").replace(/[\u0000-\u001f\u007f<>"\\/]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+// IP adresi saklanmaz; yalnızca saatle karıştırılmış özeti, en çok bir saat, sayaç adı olarak tutulur.
+export async function visitorKey(prefix, request) {
+  const digest = await sha256(`${Math.floor(Date.now() / 3600000)}:${request.headers.get("CF-Connecting-IP") || ""}`);
+  return `${prefix}:${hex(digest.slice(0, 12))}`;
+}
+
+// ---------------------------------------------------------------------------
+// Forma Kutusu girişi: şifre Cloudflare'de SIPARIS_SIFRE adlı gizli değişkendir, kodda yer almaz.
+// Doğru şifre girilince tarayıcıya imzalı bir çerez verilir. İmza şifreden türetildiği için şifre
+// değişince eski girişlerin hepsi kapanır. Şifre yoksa ya da kısaysa kimse giriş yapamaz.
+// ---------------------------------------------------------------------------
+export const LOGIN_SECONDS = 180 * 24 * 60 * 60;
+const COOKIE = "fk_siparis", MIN_PASSWORD = 10;
+const utf8 = (text) => new TextEncoder().encode(text);
+const sha256 = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(text)));
+const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+// Süre, kaç karakterin tuttuğunu ele vermesin diye özetler sonuna kadar karşılaştırılır
+async function same(a, b) {
+  const [x, y] = await Promise.all([sha256(a), sha256(b)]);
+  return x.reduce((difference, byte, i) => difference | (byte ^ y[i]), 0) === 0;
+}
+async function sign(password, expires) {
+  const key = await crypto.subtle.importKey("raw", await sha256(`fk-siparis:${password}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, utf8(String(expires)))));
+}
+export const passwordReady = (env) => (env.SIPARIS_SIFRE || "").length >= MIN_PASSWORD;
+export const passwordMatches = async (env, value) => passwordReady(env) && same(String(value ?? ""), env.SIPARIS_SIFRE);
+const cookie = (value, seconds) => `${COOKIE}=${value}; Path=/siparis; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+export async function loginCookie(env) {
+  const expires = Date.now() + LOGIN_SECONDS * 1000;
+  return cookie(`${expires}.${await sign(env.SIPARIS_SIFRE, expires)}`, LOGIN_SECONDS);
+}
+export const logoutCookie = () => cookie("", 0);
+export async function isLoggedIn(request, env) {
+  const [, expires, signature] = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)fk_siparis=(\d{13})\.([0-9a-f]{64})(?:;|$)/) || [];
+  return Boolean(expires) && passwordReady(env) && Number(expires) > Date.now() && same(signature, await sign(env.SIPARIS_SIFRE, expires));
+}

@@ -1,6 +1,7 @@
 /*
   Forma Kutusu – sipariş sayfasındaki "Hepsini indir" düğmesi (functions/siparis/[[path]].js).
-  Bölümdeki dosyaları tarayıcıda, bölüm adıyla açılan bir klasörün içinde tek ZIP yapar.
+  Siparişin bütün dosyalarını tarayıcıda, bölüm adlarıyla klasörlere ayırıp tek ZIP yapar.
+  Dosyalar sunucudan girişle gelir; bu kodun kendisi hiçbir dosyaya erişim vermez.
 */
 (() => {
   "use strict";
@@ -51,14 +52,14 @@
       button.disabled = true;
       button.textContent = "Hazırlanıyor…";
       try {
-        const links = [...button.closest("section").querySelectorAll("a[data-file]")];
+        const links = [...document.querySelectorAll("a[data-file]")];
         const files = await Promise.all(links.map(async (link) => {
           const response = await fetch(link.href);
           if (!response.ok) throw new Error(String(response.status));
-          return { path: `${button.dataset.zip}/${link.dataset.file}`, bytes: new Uint8Array(await response.arrayBuffer()) };
+          return { path: link.dataset.file, bytes: new Uint8Array(await response.arrayBuffer()) };
         }));
         const url = URL.createObjectURL(zip(files));
-        const link = Object.assign(document.createElement("a"), { href: url, download: button.dataset.name });
+        const link = Object.assign(document.createElement("a"), { href: url, download: button.dataset.zip });
         document.body.append(link);
         link.click();
         link.remove();
