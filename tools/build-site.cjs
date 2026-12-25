@@ -133,7 +133,6 @@ const headerLinks = [
       { name: "Voleybol", path: "/voleybol/" },
       { name: "Halı Saha", path: "/hali-saha-formasi/" },
       { name: "Tüm Modeller", path: "/modeller/" },
-      { name: "Tek Üst Forma", path: "/tek-ust-forma/" },
     ],
   },
   { name: "Formanı Tasarla", path: "/forma-tasarla/" },
@@ -220,7 +219,6 @@ function footer(ctaMessage, hideCtaOnHero) {
         <a href="/modeller/">Tüm modeller</a>
         <a href="/forma-tasarla/">Forma tasarla</a>
         <a href="/forma-sort-takimi/">Forma şort takımı</a>
-        <a href="/tek-ust-forma/">Tek üst forma</a>
         <a href="/takima-ozel-forma/">Takıma özel forma</a>
         <a href="/kaleci-formasi/">Kaleci forması</a>
         <a href="/cocuk-formasi/">Çocuk forması</a>

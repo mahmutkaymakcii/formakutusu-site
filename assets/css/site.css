@@ -3067,4 +3067,3 @@ body.nav-open .support-line, body.has-consent-banner .support-line { display: no
 .sales-compare__table th:first-child { text-align: left; }
 .sales-compare__table thead th { color: var(--muted-strong); font-size: .85rem; }
 .sales-compare__table td { font-weight: 800; }
-.home-minimum .check-list a { color: var(--gold-bright); text-decoration: underline; }
