@@ -126,7 +126,7 @@ const headerLinks = [
     name: "Formalar",
     path: "/modeller/",
     section: "/modeller/",
-    aliases: ["/futbol/", "/basketbol/", "/voleybol/", "/hali-saha-formasi/"],
+    aliases: ["/futbol/", "/basketbol/", "/voleybol/", "/hali-saha-formasi/", "/tek-ust-forma/"],
     children: [
       { name: "Futbol", path: "/futbol/" },
       { name: "Basketbol", path: "/basketbol/" },
@@ -487,6 +487,19 @@ const salesDeliveredItems = [
   ["/assets/references/uretim-lacivert-forma-sort-takimi.webp", "Numara baskılı lacivert beyaz forma ve şort takımı", 900, 1200],
 ];
 
+// Tek üst sayfası: aynı kadro için şortsuz ve şortlu siparişin toplam tutarı
+function shirtKitComparison() {
+  const rows = [5, 7, 10, 14]
+    .map((players) => `<tr><th scope="row">${players} kişi</th><td>${players < COMMERCE.minSingle ? `En az ${COMMERCE.minSingle} adet` : tl(players * COMMERCE.shirt)}</td><td>${tl(players * kitPrice)}</td></tr>`)
+    .join("");
+  return `<section class="sales-compare" aria-labelledby="sales-compare-title"><div class="container">
+        <div class="section-intro"><p class="eyebrow">Karşılaştırma</p><h2 id="sales-compare-title">Tek üst mü, forma + şort seti mi?</h2><p>Şortun hazırsa tek üst yeterli. Kadron 5 veya 6 kişiyse set seç; setler ${COMMERCE.minSet} adetten başlar.</p></div>
+        <table class="sales-compare__table"><thead><tr><th scope="col">Kadro</th><th scope="col">Tek üst forma</th><th scope="col">Forma + şort</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="sales-prices__note">Futbol ve basketbol için geçerlidir. Voleybolda tek üst forma da ${COMMERCE.minVolleyball} adetten başlar: ${COMMERCE.minVolleyball} forma ${tl(COMMERCE.minVolleyball * COMMERCE.shirt)}. Kargo hariçtir.</p>
+        <a class="button button--ghost" href="/teklif/#pricing-calc-title">Kendi adedinle hesapla</a>
+      </div></section>`;
+}
+
 // Sayfa görseli olarak bir model: 640 px kopya
 function modelPhoto(id) {
   const model = models.find((item) => item.id === id);
@@ -498,7 +511,7 @@ function modelsById(ids) {
   return ids.map((id) => models.find((model) => model.id === id)).filter(Boolean);
 }
 
-function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, whatsappMessage, afterModels = "", seoTitle, seoHtml, faqHtml, titles = {} }) {
+function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, whatsappMessage, afterPrices = "", afterModels = "", seoTitle, seoHtml, faqHtml, titles = {} }) {
   const wa = whatsappUrl(whatsappMessage);
   const heroImages = heroModels
     .map((model, index) => {
@@ -531,8 +544,9 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
           .join("")}</div>
         <p class="sales-prices__note">Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet · Aynı branşta karışık sipariş verilebilir · Kaleci forması +50₺ · Ödeme: Havale / EFT · Tasarımı görmeden üretime geçmiyoruz · <a href="/teklif/">Tüm fiyat detayları</a></p>
       </div></section>
+      ${afterPrices}
       <section class="models-section sales-models" id="modeller"><div class="container">
-        ${sectionIntro("Modeller", titles.models || "Öne çıkan modeller.", "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
+        ${sectionIntro("Modeller", titles.models || "Öne çıkan modeller.", titles.modelsCopy || "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
         ${modelGrid(gridModels)}
         <div class="section-action"><a class="button button--ghost" href="/modeller/">Tüm Modeller</a></div>
       </div></section>
@@ -770,7 +784,7 @@ const categoryConfig = {
     route: "/futbol/",
     title: "Futbol Forması Yaptırma ve Forma Modelleri",
     description:
-      "Futbol forması yaptır: modelini seç ya da kendi desenini getir; renk, logo, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş günde üretim.",
+      "Futbol forması yaptır: modelini seç ya da kendi desenini getir; renk, logo, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Futbol formaları",
     heading: "Futbol forması yaptırma: takımına özel modeller.",
     copy: "Halı saha ekipleri, okul takımları, turnuva kadroları ve kulüpler için modelden siparişe uzanan sade bir akış.",
@@ -786,7 +800,7 @@ const categoryConfig = {
     route: "/basketbol/",
     title: "Basketbol Forması Yaptırma ve Takım Modelleri",
     description:
-      "Basketbol forması yaptır: forma ve şortu takım renklerinle, logo, isim ve numarayla tasarlayalım. Ücretsiz tasarım, 5–7 iş günde üretim.",
+      "Basketbol forması yaptır: forma ve şortu takım renklerinle, logo, isim ve numarayla tasarlayalım. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Basketbol formaları",
     heading: "Basketbol forması yaptırma: parkeye uygun takım modelleri.",
     copy: "Basketbol forma ve şort modellerini kodla seç; takım renklerini, logoyu ve oyuncu listesini sipariş görüşmesine ekle.",
@@ -802,7 +816,7 @@ const categoryConfig = {
     route: "/voleybol/",
     title: "Voleybol Forması Yaptırma ve Takım Modelleri",
     description:
-      "Voleybol forması yaptır: modelini seç ya da kendi desenini getir; renk, logo, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş günde üretim.",
+      "Voleybol forması yaptır: modelini seç ya da kendi desenini getir; renk, logo, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Voleybol formaları",
     heading: "Voleybol forması yaptırma: takımına özel modeller.",
     copy: "Okul, turnuva ve kulüp takımları için voleybol modellerini incele; beden dağılımını ve oyuncu bilgilerini düzenli biçimde paylaş.",
@@ -1158,7 +1172,7 @@ const servicePages = [
     title: "Takıma Özel Forma Yaptırma",
     metaTitle: "Takım Forması Yaptırma | Takıma Özel Forma – Forma Kutusu",
     h1: "Takım Forması Yaptırma: Takımına Özel Tasarım",
-    description: "Takım forması yaptır: kendi desenini getir ya da modelini seç; renk, arma, sponsor, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş günde üretim.",
+    description: "Takım forması yaptır: kendi desenini getir ya da modelini seç; renk, arma, sponsor, isim ve numara takımına göre. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Özel tasarım",
     heading: "Takıma özel forma: kendi deseninle tasarla.",
     copy: "Hazır model seçmek zorunda değilsin. Forma tasarla aracında desenini yükle, formanın üzerinde anında gör; logo ve oyuncu listesiyle birlikte siparişini oluştur.",
@@ -1184,12 +1198,12 @@ const servicePages = [
     ],
     title: "Forma Şort Takımı Yaptırma",
     metaTitle: "Forma Şort Takımı Yaptırma | 5 Adetten – Forma Kutusu",
-    description: "Forma + şort veya forma + şort + çorap takımını 5 adetten yaptır. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, 5–7 iş günde üretim.",
+    description: "Forma + şort veya forma + şort + çorap takımını 5 adetten yaptır. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, 5–7 iş gününde üretim.",
     titles: { prices: "5 adetten forma + şort + çorap seti", models: "Öne çıkan forma + şort modelleri", delivered: "Teslim ettiğimiz takımlar" },
     faqTitle: "Forma şort takımı hakkında sık sorulanlar",
     guide: [
       ["Set fiyatına neler dahil?", "Takımına özel süblimasyon baskı, ücretsiz tasarım, isim, numara, arma ve sponsor yerleşimi set fiyatının içindedir. Hazırlanan görseli onaylamadan üretime geçilmez. Kargo ücreti alıcıya aittir, ödeme Havale / EFT ile yapılır."],
-      ["5, 7 ve 10 kişilik takım için örnek hesap", `5 forma + şort ${tl(5 * kitPrice)}, 7 forma + şort ${tl(7 * kitPrice)}, 10 forma + şort ${tl(10 * kitPrice)} tutar. Çorapla birlikte aynı kadrolar için toplam ${tl(5 * fullPrice)}, ${tl(7 * fullPrice)} ve ${tl(10 * fullPrice)} olur. Bazı oyuncular yalnızca üst forma istiyorsa aynı siparişe eklenebilir: 4 forma + şort ve 3 tek üst forma ${tl(4 * kitPrice + 3 * COMMERCE.shirt)} eder.`],
+      ["5, 7 ve 10 kişilik takım için örnek hesap", `5 forma + şort ${tl(5 * kitPrice)}, 7 forma + şort ${tl(7 * kitPrice)}, 10 forma + şort ${tl(10 * kitPrice)} tutar. Çorapla birlikte aynı kadrolar için toplam ${tl(5 * fullPrice)}, ${tl(7 * fullPrice)} ve ${tl(10 * fullPrice)} olur. Bazı oyuncular yalnızca üst forma istiyorsa aynı siparişe eklenebilir: 4 forma + şort ve 3 tek üst forma ${tl(4 * kitPrice + 3 * COMMERCE.shirt)} eder. Takımın tamamı şortsuz istiyorsa <a href="/tek-ust-forma/">tek üst forma</a> sayfasına bak.`],
       ["Çorap adedi forma adediyle aynı mı olmalı?", "Hayır. Çorap, forma veya set siparişine istediğin adette eklenir. Örneğin 10 forma + şort yanında 1 çift de 14 çift de çorap alabilirsin."],
     ],
     eyebrow: "Forma + şort",
@@ -1210,6 +1224,44 @@ const servicePages = [
       ["En az kaç set sipariş verebilirim?", `Futbol ve basketbolda setler en az ${COMMERCE.minSet} adetten başlar. ${MIXED_TEXT}`],
     ],
     models,
+  },
+  {
+    route: "/tek-ust-forma/",
+    title: "Tek Üst Forma Yaptırma",
+    metaTitle: "Tek Üst Forma Yaptırma | 7 Adetten – Forma Kutusu",
+    description: "Şortsuz, sadece üst forma yaptır: 7 adetten başlar. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, onaydan sonra 5–7 iş gününde üretim.",
+    eyebrow: "Yalnızca üst forma",
+    copy: `Şortun hazırsa yalnızca üst forma yaptırabilirsin. Tek üst forma ${tl(COMMERCE.shirt)}, futbol ve basketbolda en az ${COMMERCE.minSingle}, voleybolda en az ${COMMERCE.minVolleyball} adet. Tasarım, isim ve numara fiyata dahil.`,
+    waTopic: "tek üst forma siparişi",
+    titles: { prices: "Tek üst forma fiyatı ve diğer seçenekler", models: "Tek üst sipariş edilebilen modeller", modelsCopy: "Logonu, takım adını, isim ve numaraları ekliyoruz.", delivered: "Teslim ettiğimiz takımlar" },
+    compare: true,
+    heroModels: modelsById(["FK-101", "FK-109", "FK-103", "FK-104"]),
+    gridModels: modelsById(["FK-101", "FK-109", "FK-103", "FK-104", "FK-108", "FK-102", "FK-111", "FK-113"]),
+    seoTitle: "Tek üst forma yaptırma hakkında",
+    faqTitle: "Tek üst forma hakkında sık sorulanlar",
+    seoIntro: [
+      "Tek üst forma, şort ve çorap olmadan yalnızca formanın üretildiği sipariştir. Elinde kullandığı şort olan <a href=\"/hali-saha-formasi/\">halı saha</a> ekipleri, şirket takımları ve etkinlik kadroları için uygundur. Formanın önü, arkası ve kolları takımına göre tasarlanır.",
+      "<a href=\"/modeller/\">Katalogdan</a> hazır bir model seçebilir, <a href=\"/forma-tasarla/\">renklerini kendin belirleyebilir</a> ya da <a href=\"/forma-tasarla/?desen=kendi\">kendi desenini yükleyebilirsin</a>. Hazırlanan görseli onaylamadan üretime geçilmez; imalat onaydan sonra 5–7 iş günü sürer.",
+    ],
+    guide: [
+      ["Fiyata neler dahil?", `${tl(COMMERCE.shirt)} fiyatın içinde süblimasyon baskılı üst forma, ücretsiz tasarım, isim, numara, arma ve sponsor yerleşimi var. Uzun kollu kaleci forması için ${tl(COMMERCE.goalkeeper)} fark eklenir. Kargo ücreti alıcıya aittir, ödeme Havale / EFT ile yapılır.`],
+      ["Takımın bir kısmı şort da istiyorsa", `Aynı branştaki ürünler tek siparişte birleşir. Örneğin 3 tek üst forma ve 4 forma + şort birlikte ${tl(3 * COMMERCE.shirt + 4 * kitPrice)} tutar. Herkes şort istiyorsa <a href="/forma-sort-takimi/">forma şort takımı</a> ${COMMERCE.minSet} adetten başlar.`],
+      ["Mevcut şortla renk uyumu", "Şortunun rengini WhatsApp’tan bir fotoğrafla gönder; ona uyan modeli veya renkleri birlikte seçelim. Ekrandaki renk ile kumaştaki renk arasında küçük ton farkı olabilir."],
+    ],
+    designLink: { href: `/forma-tasarla/?from=price&sport=futbol&ust=${COMMERCE.minSingle}`, title: `${COMMERCE.minSingle} tek üst formayla tasarlamaya başla.`, copy: "Forma tasarla aracı tek üst seçiliyken açılır. Desenini, renklerini, logonu ve oyuncu listeni ekle; adedi istediğin gibi artır." },
+    cards: [
+      ["Adet", `Futbol ve basketbolda en az ${COMMERCE.minSingle}, voleybolda en az ${COMMERCE.minVolleyball} forma.`],
+      ["Renkler", "Kullanacağın şortun rengini baştan paylaş."],
+      ["İsim ve numara", "Her oyuncunun adı, numarası ve bedeni tek listede."],
+      ["Tasarım onayı", "Son görsel onaylanmadan üretime geçilmez."],
+    ],
+    faq: [
+      ["Tek üst formada en az kaç adet sipariş verebilirim?", `Futbol ve basketbolda en az ${COMMERCE.minSingle}, voleybolda en az ${COMMERCE.minVolleyball} adet. Çocuk ve yetişkin bedenleri birlikte sayılır.`],
+      ["1 adet forma yaptırabilir miyim?", `Hayır, 1 adet üretim yapmıyoruz. Tek üst formada en az ${COMMERCE.minSingle}, forma + şort setinde en az ${COMMERCE.minSet} adet gerekir.`],
+      ["5 veya 6 kişiyiz, ne yapabiliriz?", `Forma + şort seti seçebilirsin; setler ${COMMERCE.minSet} adetten başlar. ${COMMERCE.minSet} set ${tl(COMMERCE.minSet * kitPrice)} tutar.`],
+      ["Tek üst forma fiyatı ne kadar?", `Adet başı ${tl(COMMERCE.shirt)}. ${COMMERCE.minSingle} forma ${tl(COMMERCE.minSingle * COMMERCE.shirt)}, 10 forma ${tl(10 * COMMERCE.shirt)} tutar. Kargo hariçtir.`],
+      ["Tek üst forma siparişine çorap ekleyebilir miyim?", `Evet, çorabı istediğin adette ekleyebilirsin. Bir çift ${tl(COMMERCE.socks)}.`],
+    ],
   },
   {
     route: "/forma-tasarla/",
@@ -1269,7 +1321,7 @@ const servicePages = [
       "Kaleci formasını takımınla aynı siparişte, istediğin renk ve desenle hazırlıyoruz. Takım formasıyla uyumlu ya da tamamen ayrı bir tasarım seçebilirsin; tasarım desteği ücretsizdir.",
     ],
     title: "Kaleci Forması Yaptırma",
-    description: "Takımına özel uzun kollu kaleci forması yaptır; takım siparişine eklenir, isim, numara ve logo uygulanır. Ücretsiz tasarım, 5–7 iş günde üretim.",
+    description: "Takımına özel uzun kollu kaleci forması yaptır; takım siparişine eklenir, isim, numara ve logo uygulanır. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Kaleci forması",
     heading: "Kaleci forması yaptırma: takımınla aynı siparişte.",
     copy: "Kaleci formasını takım formalarıyla aynı siparişe ekle. Uzun kollu hazırlanır; isim, numara, arma ve sponsor bilgileri tasarım aşamasında uygulanır.",
@@ -1300,7 +1352,7 @@ const servicePages = [
       "Çocuk formalarında da tasarım tamamen size kalır: okulun ya da kulübün renkleri, arması, isim ve numaralar istediğiniz gibi uygulanır. Tasarım onayından sonra imalat 5–7 iş günü sürer.",
     ],
     title: "Çocuk Forması Yaptırma",
-    description: "Okul, kulüp ve futbol okulu takımları için isimli numaralı çocuk forması yaptır. 116–164 çocuk bedenleri yetişkinlerle aynı siparişte, 5–7 iş günde üretim.",
+    description: "Okul, kulüp ve futbol okulu takımları için isimli numaralı çocuk forması yaptır. 116–164 çocuk bedenleri yetişkinlerle aynı siparişte, 5–7 iş gününde üretim.",
     eyebrow: "Çocuk forması",
     heading: "Çocuk forması yaptırma: isimli, numaralı takım formaları.",
     copy: "Futbol okulları, okul takımları ve kulüplerin alt yaş grupları için çocuk bedenlerinde takıma özel forma. Çocuk ve yetişkin bedenleri aynı siparişte planlanır.",
@@ -1331,7 +1383,7 @@ const servicePages = [
       "Turnuva tarihi yaklaşan ekipler için hızlı teslim önemlidir: tasarım onayından sonra imalat 5–7 iş günü sürer. Hedef tarihini ilk mesajda paylaşman planlamayı kolaylaştırır.",
     ],
     title: "Okul Takımı ve Turnuva Forması Yaptırma",
-    description: "Okul takımı, şirket turnuvası ve organizasyonlar için forma yaptır. Kurum renkleri ve logosuyla ücretsiz tasarım, çocuk ve yetişkin bedenleri, 5–7 iş günde üretim.",
+    description: "Okul takımı, şirket turnuvası ve organizasyonlar için forma yaptır. Kurum renkleri ve logosuyla ücretsiz tasarım, çocuk ve yetişkin bedenleri, 5–7 iş gününde üretim.",
     eyebrow: "Okul ve turnuva",
     heading: "Okul takımı ve turnuva forması: kalabalık kadrolar için düzenli sipariş.",
     copy: "Öğrenci, çalışan veya turnuva kadrolarında farklı bedenleri, isimleri ve numaraları tek listede toplayarak hata riskini azalt.",
@@ -1352,7 +1404,7 @@ const servicePages = [
     route: "/sublimasyon-forma/",
     title: "Süblimasyon Forma Yaptırma",
     metaTitle: "Süblimasyon Forma Yaptırma | Takıma Özel – Forma Kutusu",
-    description: "Süblimasyon forma yaptır: desen, renk, isim, numara ve logo kumaşa işlenir, formanın tamamı takımına özel tasarlanır. Ücretsiz tasarım, 5–7 iş günde üretim.",
+    description: "Süblimasyon forma yaptır: desen, renk, isim, numara ve logo kumaşa işlenir, formanın tamamı takımına özel tasarlanır. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "Süblimasyon baskı",
     copy: "Desen, arma, sponsor, isim ve numara kumaşın içine işlenir; renk sınırı olmadan formanın tamamını takımına göre tasarlarız. Onaydan sonra 5–7 iş gününde üretim.",
     waTopic: "süblimasyon forma yaptırmak",
@@ -1385,7 +1437,7 @@ const servicePages = [
     title: "Forma Yaptırma İstanbul",
     metaTitle: "Forma Yaptırma İstanbul | Ücretsiz Tasarım – Forma Kutusu",
     h1: "İstanbul’da Forma Yaptırma",
-    description: "İstanbul'da forma yaptır: kendi desenini yükle ya da modelini seç; renk, logo, isim ve numara tamamen sana kalsın. Ücretsiz tasarım, 5–7 iş günde üretim.",
+    description: "İstanbul'da forma yaptır: kendi desenini yükle ya da modelini seç; renk, logo, isim ve numara tamamen sana kalsın. Ücretsiz tasarım, 5–7 iş gününde üretim.",
     eyebrow: "İstanbul'daki takımlar için",
     copy: "Futbol, halı saha, basketbol ve voleybol takımlarına özel forma. Renk, logo, isim ve numara tamamen sana kalsın; onaydan sonra 5–7 iş gününde üretim.",
     organization: true,
@@ -1468,6 +1520,7 @@ for (const service of servicePages) {
       heroModels: service.heroModels || salesHeroModels,
       gridModels: service.gridModels || salesMixedModels,
       whatsappMessage: `Merhaba, ${service.waTopic || service.title.toLocaleLowerCase("tr-TR")} için teklif almak istiyorum.`,
+      afterPrices: service.compare ? shirtKitComparison() : "",
       afterModels: service.designLink ? designCta(service.designLink) : "",
       titles: service.titles,
       seoTitle: service.seoTitle || `${service.title} hakkında`,
@@ -1618,7 +1671,7 @@ writePage("/teklif/", {
         <article class="price-card"><p>TEK ÇORAP</p><strong>${tl(COMMERCE.socks)}</strong><small>Forma siparişine eklenir</small></article>
         <article class="price-card"><p>KALECİ FARKI</p><strong>${'+'+tl(COMMERCE.goalkeeper)}</strong><small>Uzun kollu futbol forması</small></article>
       </div>
-      <div class="pricing-notes"><p>Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet. Aynı branşta karışık sipariş verilebilir.</p><p>${PAYMENT_TEXT}</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
+      <div class="pricing-notes"><p>Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet. Aynı branşta karışık sipariş verilebilir. Ayrıntılar: <a href="/tek-ust-forma/">tek üst forma</a>, <a href="/forma-sort-takimi/">forma şort takımı</a>.</p><p>${PAYMENT_TEXT}</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
 
       <section class="pricing-calculator" aria-labelledby="pricing-calc-title">
         <div><h2 id="pricing-calc-title">Takım fiyatını hesapla</h2><p>Branşı seç, istediğin ürünlerin adetlerini gir. Farklı ürünleri aynı siparişte birleştirebilirsin.</p></div>
