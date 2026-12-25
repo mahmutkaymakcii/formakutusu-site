@@ -1437,7 +1437,7 @@ for (const service of servicePages) {
       description: service.description,
       pageClass: "service-page design-page",
       styles: [assetUrl("assets/css/forma-tasarim.css")],
-      scripts: ["forma-modeller", "forma-tasarim", "forma-onizleme"].map((name) => assetUrl(`assets/js/${name}.js`)),
+      scripts: ["forma-modeller", "logo-zemin", "forma-tasarim", "forma-onizleme"].map((name) => assetUrl(`assets/js/${name}.js`)),
       schemas,
       body: `
       ${designTool()}

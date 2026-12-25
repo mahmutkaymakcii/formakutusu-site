@@ -822,18 +822,59 @@
     return Object.assign(out, { naturalWidth: out.width, naturalHeight: out.height });
   }
 
+  // Zemin temizleme (logo-zemin.js): yüklenen logo bir kez incelenir, seçim değiştikçe yeniden üretilir.
+  // Seçimler form.logoLooks içindedir; sonuç hazır olunca "logo-ready" ile haber verilir.
+  const logos = {};
+  function inspectLogo(img) {
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 600, s = Math.min(1, 1000 / Math.max(w, h));
+    const c = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)) });
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return { img, info: window.LogoZemin.analyse(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height) };
+  }
+  function dressLogo(name) {
+    const entry = logos[name], look = form.logoLooks?.[name] || {}, { img, info } = entry;
+    entry.look = look;
+    if (info.kind === "busy" || (info.kind === "flat" && look.bg === false) || (info.kind === "clear" && !look.color)) state.uploads[name] = trimImage(img);
+    else {
+      const c = Object.assign(document.createElement("canvas"), { width: info.w, height: info.h, naturalWidth: info.w, naturalHeight: info.h });
+      const color = look.color ? FM.hexToRgb(look.color) : null;
+      c.getContext("2d").putImageData(new ImageData(window.LogoZemin.render(info, { ...look, color }), info.w, info.h), 0, 0);
+      state.uploads[name] = trimImage(c);
+    }
+    entry.thumb = null;
+  }
+  form.formaLogo = (name) => {
+    const entry = logos[name], art = state.uploads[name];
+    if (!entry || !art) return null;
+    if (!entry.thumb) {
+      const s = Math.min(1, 160 / Math.max(art.naturalWidth || 160, art.naturalHeight || 160));
+      const c = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round((art.naturalWidth || 160) * s)), height: Math.max(1, Math.round((art.naturalHeight || 160) * s)) });
+      c.getContext("2d").drawImage(art, 0, 0, c.width, c.height);
+      entry.thumb = c.toDataURL();
+    }
+    const { kind, mono, holes } = entry.info;
+    return { kind, mono: mono && `rgb(${mono.join(",")})`, holes, thumb: entry.thumb };
+  };
+  form.addEventListener("design-detail", () => {
+    for (const name of Object.keys(logos)) if (logos[name].look !== (form.logoLooks?.[name] || logos[name].look)) dressLogo(name);
+  });
+
   for (const name of ["logo-left", "logo-right", "sponsor"]) {
     let request = 0;
     el(name).addEventListener("change", async (e) => {
       const token = ++request;
       const f = e.target.files?.[0];
+      delete logos[name];
       if (!f || !f.type.startsWith("image/")) { delete state.uploads[name]; schedule(); return; }
       try {
         const img = await fileToImage(f);
         if (token !== request || el(name).files?.[0] !== f) return;
-        state.uploads[name] = trimImage(img);
-      } catch { if (token === request) delete state.uploads[name]; }
+        logos[name] = inspectLogo(img);
+        dressLogo(name);
+      } catch { if (token === request) { delete logos[name]; delete state.uploads[name]; } }
       schedule();
+      form.dispatchEvent(new CustomEvent("logo-ready", { detail: name }));
     });
   }
   // Özel üretimde desen yokken (ya da yüklenen desen kaldırılınca) forma desensiz beyazdır

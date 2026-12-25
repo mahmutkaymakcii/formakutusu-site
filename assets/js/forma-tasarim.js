@@ -86,21 +86,21 @@
   const newDesign = () => ({
     sport: "futbol", collar: "Sıfır yaka", kind: "color", model: "FK-R-02", pattern: patterns.futbol[0], main: "#14254f", accent: "#d4af37",
     product: "takim", shorts: "", shortsLogo: true, shortsNumber: true, socks: "siyah",
-    text: "#ffffff", club: "", sponsor: "", flag: false, names: true, numbers: true, ref: "", files: {},
+    text: "#ffffff", club: "", sponsor: "", flag: false, names: true, numbers: true, ref: "", files: {}, looks: {},
   });
-  let design = newDesign(), applied = null, tool = "desen", colorTarget = "main";
+  let design = newDesign(), applied = null, tool = "desen", colorTarget = "main", logoEdit = "";
   const history_ = [];
   const order = { counts: { single: 0, kit: 0, full: 0, shorts: 0, socks: 0, keepers: 0 }, mixed: false, roster: false, keeperColor: KEEPER_COLORS[0][0] };
 
   // Yarım kalan tasarım bu cihazda saklanır; dosyalar, oyuncu listesi ve adetler saklanmaz
   const DRAFT = "forma-kutusu-tasarim-v1";
-  const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...design, files: undefined })); } catch { /* gizli pencere */ } };
+  const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...design, files: undefined, looks: undefined })); } catch { /* gizli pencere */ } };
   function loadDraft() {
     let saved;
     try { saved = JSON.parse(localStorage.getItem(DRAFT)); } catch { return; }
     if (!saved || typeof saved !== "object") return;
     const base = newDesign();
-    for (const key of Object.keys(base)) if (key !== "files" && typeof saved[key] === typeof base[key]) base[key] = saved[key];
+    for (const key of Object.keys(base)) if (key !== "files" && key !== "looks" && typeof saved[key] === typeof base[key]) base[key] = saved[key];
     if (base.kind === "upload") base.kind = "color";
     if (SPORTS[base.sport] && FM.isModel(base.model) && PRODUCTS[base.product] && patterns[base.sport].includes(base.pattern)) design = base;
   }
@@ -138,6 +138,7 @@
     for (const [name, value] of Object.entries(values)) field(name).value = value;
     for (const [name, on] of Object.entries(checks)) field(name).checked = on;
     form.dataset.preview = d.kind;
+    form.logoLooks = d.looks;
     for (const name of ["logo-left", "logo-right", "sponsor", "design"]) if (applied?.files[name] !== d.files[name] && (applied || d.files[name])) writeFiles(name, fileList(name));
     form.dispatchEvent(new Event(changed("sport", "collar", "kind", "model", "pattern", "main", "accent") ? "design-change" : "design-detail"));
     applied = snapshot();
@@ -200,6 +201,20 @@
   };
   const ACCEPT = 'accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"';
 
+  // Yüklenen logonun zemini ve (tek renkse) rengi. Orijinal dosya her durumda siparişe eklenir.
+  const sameColor = (hex, rgb) => rgb.match(/\d+/g).every((v, n) => Math.abs(v - parseInt(hex.slice(1 + n * 2, 3 + n * 2), 16)) < 16);
+  const logoLook = (name) => design.looks[name] || {};
+  function logoOptions() {
+    const info = design.files[logoEdit] && form.formaLogo?.(logoEdit);
+    if (!info) return "";
+    const look = logoLook(logoEdit), clean = info.kind === "clear" || (info.kind === "flat" && look.bg !== false);
+    const option = (key, value, label, on) => `<button type="button" class="ft-chip" data-look="${key}" data-value="${value}" ${pressed(on)}>${label}</button>`;
+    const done = '<button type="button" class="ft-link ft-done" data-logo="">Tamam</button>';
+    if (info.kind === "busy") return `<div class="ft-row ft-look"><p class="ft-hint">Zemini karışık olduğu için burada temizlenmedi. Üretimden önce biz temizleriz.</p>${done}</div>`;
+    return `<div class="ft-row ft-look">${info.kind === "clear" ? '<p class="ft-hint">Zemini zaten yok.</p>' : option("bg", "1", "Zeminsiz", clean) + option("bg", "", "Orijinal", !clean)}${clean && info.holes ? option("holes", (look.holes ?? Boolean(info.mono)) ? "" : "1", "İçi boş", look.holes ?? Boolean(info.mono)) : ""}${done}</div>
+      ${clean && info.mono ? `<div class="ft-row" data-scroll><small>Renk</small>${[["", "Kendi rengi", info.mono], ...TEXT_COLORS.filter(([value]) => !sameColor(value, info.mono))].map(([value, name, color]) => `<button type="button" class="ft-swatch" data-look="color" data-value="${value}" ${pressed((look.color || "") === value)} aria-label="Logo rengi: ${name}" title="${name}"><i style="background:${color || value}"></i></button>`).join("")}</div>` : ""}`;
+  }
+
   const PANELS = {
     desen() {
       const kinds = [["color", "Renkli"], ["gallery", "Hazır desen"], ["upload", "Kendi desenim"]];
@@ -219,10 +234,12 @@
     },
     yaka: () => `<div class="ft-row">${COLLARS.map((collar) => chip("collar", collar, collar, design.collar === collar)).join("")}</div>`,
     logo: () => `<div class="ft-logos">${LOGOS.map(([name, label]) => {
-      const file = design.files[name];
-      return `<div class="ft-upload">${file ? `${thumb(file)}<button type="button" class="ft-remove" data-remove="${name}" aria-label="${label}: kaldır">×</button>` : ""}<label><b${file ? " hidden" : ""}>+</b><span>${label}</span><input type="file" data-upload="${name}" ${ACCEPT}></label></div>`;
+      const file = design.files[name], info = file && form.formaLogo?.(name);
+      if (!file) return `<div class="ft-upload"><label><b>+</b><span>${label}</span><input type="file" data-upload="${name}" ${ACCEPT}></label></div>`;
+      const picture = info ? `<img src="${info.thumb}" alt="">` : thumb(file);
+      return `<div class="ft-upload ft-upload--full">${info ? `<button type="button" class="ft-logo-pick" data-logo="${name}" ${pressed(logoEdit === name)} aria-label="${label}: zemin ve renk seçenekleri">${picture}<span>${label}</span></button>` : `${picture}<span>${label}</span>`}<button type="button" class="ft-remove" data-remove="${name}" aria-label="${label}: kaldır">×</button></div>`;
     }).join("")}</div>
-      <div class="ft-row">${toggle("flag", "Türk bayrağı")}<input class="ft-input" data-text="sponsor" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Reklam yazısı" placeholder="ya da reklam yazısı" value="${escape(design.sponsor)}"></div>`,
+      ${logoOptions() || `<div class="ft-row">${toggle("flag", "Türk bayrağı")}<input class="ft-input" data-text="sponsor" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Reklam yazısı" placeholder="ya da reklam yazısı" value="${escape(design.sponsor)}"></div>`}`,
     yazi: () => `<div class="ft-row"><input class="ft-input" data-text="club" maxlength="24" autocomplete="off" enterkeyhint="done" aria-label="Sırttaki takım adı" placeholder="Takım adı" value="${escape(design.club)}"></div>
       <div class="ft-row" data-scroll><small>Renk</small>${swatches(TEXT_COLORS, "text")}</div>
       <div class="ft-row">${toggle("names", "Oyuncu ismi")}${toggle("numbers", "Numara")}<small class="ft-aside">İsimleri siparişte yazarsın.</small></div>`,
@@ -284,7 +301,13 @@
     $("undo").disabled = !history_.length;
     drawView();
   }
-  function openTool(name) { tool = name; setView(TOOLS[name][2]); draw(); }
+  // Zemini olmayan, çok renkli logoda seçilecek bir şey yok: seçenek satırı açılmaz
+  form.addEventListener("logo-ready", ({ detail }) => {
+    const info = form.formaLogo(detail);
+    if (logoEdit === detail && (!info || (info.kind === "clear" && !info.mono))) logoEdit = "";
+    draw();
+  });
+  function openTool(name) { tool = name; logoEdit = ""; setView(TOOLS[name][2]); draw(); }
   function setView(name) { form.formaView?.(name); stage.dataset.view = name; drawView(); }
   function drawView() {
     const current = stage.dataset.view === "gogus" ? "on" : stage.dataset.view;
@@ -319,8 +342,10 @@
   form.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
-    const { set, value, toggle: key, tool: name, viewPick, target, remove, index } = button.dataset;
+    const { set, value, toggle: key, tool: name, viewPick, target, remove, index, logo, look } = button.dataset;
     if (name) openTool(name);
+    else if (logo !== undefined) { logoEdit = logo === logoEdit ? "" : logo; draw(); }
+    else if (look) change({ looks: { ...design.looks, [logoEdit]: { ...logoLook(logoEdit), [look]: look === "color" ? value : Boolean(value) } } });
     else if (viewPick) setView(viewPick);
     else if (target) { colorTarget = target; draw(); }
     else if (key) change({ [key]: !design[key] });
@@ -363,7 +388,10 @@
         const all = [...fileList("design"), ...files];
         if (all.length > MAX_DESIGNS) notify(`En fazla ${MAX_DESIGNS} tasarım görseli yükleyebilirsin; ilk ${MAX_DESIGNS} dosya alındı.`);
         change({ files: { ...design.files, design: all.slice(0, MAX_DESIGNS) } });
-      } else change({ files: { ...design.files, [name]: files[0] } });
+      } else {
+        logoEdit = name;
+        change({ files: { ...design.files, [name]: files[0] }, looks: { ...design.looks, [name]: {} } });
+      }
     }
   });
   $("panel").addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.dataset.text) event.target.blur(); });
@@ -504,10 +532,17 @@
   // ---------------------------------------------------------------------------
   function buildMessage(saved) {
     const d = design, q = quote(), list = players(), yes = (on) => (on ? "Var" : "Yok");
+    const logoNote = (name) => {
+      const info = form.formaLogo?.(name), look = logoLook(name);
+      if (!info) return "";
+      if (info.kind === "busy") return ", zemini temizlenecek";
+      if (info.kind === "flat" && look.bg === false) return ", zeminiyle kalacak";
+      return `${info.kind === "flat" ? ", zeminsiz basılacak" : ""}${info.kind === "flat" && look.holes && !info.mono ? ", içi de boş" : ""}${info.mono && look.color ? `, logo rengi: ${colorName(TEXT_COLORS, look.color)}` : ""}`;
+    };
     const logoLine = ([name, label]) => {
       const file = d.files[name];
-      if (name === "logo-left" && d.flag) return `${label}: Türk bayrağı${file ? ` (yüklenen logo sağ göğse geçer, dosya: ${file.name})` : ""}`;
-      if (file) return `${label}: Var (dosya: ${file.name})${name === "logo-right" ? ", NORA logosu iki logonun ortasında" : ""}`;
+      if (name === "logo-left" && d.flag) return `${label}: Türk bayrağı${file ? ` (yüklenen logo sağ göğse geçer, dosya: ${file.name}${logoNote(name)})` : ""}`;
+      if (file) return `${label}: Var (dosya: ${file.name}${logoNote(name)})${name === "logo-right" ? ", NORA logosu iki logonun ortasında" : ""}`;
       return name === "sponsor" && d.sponsor ? `${label}: Yazı – ${d.sponsor}` : `${label}: Yok`;
     };
     const lines = [
