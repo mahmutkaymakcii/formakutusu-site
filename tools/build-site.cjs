@@ -270,8 +270,8 @@ function pageShell({
     ? title
     : `${title} | Forma Kutusu`;
   const preload = preloadImage
-    ? preloadImage === "/assets/models/fk-007.webp"
-      ? `<link rel="preload" href="/assets/models/fk-007-640.webp" as="image" imagesrcset="/assets/models/fk-007-640.webp 640w, /assets/models/fk-007.webp 1000w" imagesizes="(max-width: 52rem) 92vw, 38vw" fetchpriority="high">`
+    ? preloadImage.srcset
+      ? `<link rel="preload" href="${preloadImage.src}" as="image" imagesrcset="${preloadImage.srcset}" imagesizes="${preloadImage.sizes}" fetchpriority="high">`
       : `<link rel="preload" href="${preloadImage}" as="image" fetchpriority="high">`
     : "";
   return `<!DOCTYPE html>
@@ -307,7 +307,7 @@ function pageShell({
   <link rel="preload" href="/assets/fonts/unbounded-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${assetUrl("assets/css/site.css")}">
-  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261120p">${styles.map((href) => `
+  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261225b">${styles.map((href) => `
   <link rel="stylesheet" href="${href}">`).join("")}
   ${schemaTags(schemas)}
   <script src="${assetUrl("assets/js/site.js")}" defer></script>${scripts.map((src) => `
@@ -349,13 +349,10 @@ function modelUrl(model) {
 }
 
 function modelImageAttributes(model, sizes) {
-  const responsive =
-    model.id === "FK-007"
-      ? ` srcset="/assets/models/fk-007-640.webp 640w, /assets/models/fk-007.webp 1000w" sizes="${sizes}"`
-      : "";
-  const width = model.id === "FK-007" ? 1000 : 640;
-  const height = model.id === "FK-007" ? 1250 : 800;
-  return { responsive, width, height };
+  // Yakası kayıtlı modeller ("collar") tools/model-hazirla.py ile 1000 × 1200 hazırlanır, 640 px kopyaları da vardır
+  if (!model.collar) return { responsive: "", preload: model.image, width: 640, height: 800 };
+  const srcset = `${model.image.replace(".webp", "-640.webp")} 640w, ${model.image} 1000w`;
+  return { responsive: ` srcset="${srcset}" sizes="${sizes}"`, preload: { src: model.image, srcset, sizes }, width: 1000, height: 1200 };
 }
 
 function modelCard(model, eager = false) {
@@ -372,13 +369,13 @@ function modelCard(model, eager = false) {
     voleybol: "Renk, logo, isim ve numara uygulamalarıyla takımına uyarla.",
   };
   const sportLabel = sportLabels[model.sport] || model.category;
-  const cardCopy = sportCopy[model.sport] || "Renk ve baskı detaylarını takımına göre kişiselleştir.";
+  const cardCopy = model.collar ? "Logo, takım adı, isim ve numaranı ekle, sahaya hazırla." : sportCopy[model.sport] || "Renk ve baskı detaylarını takımına göre kişiselleştir.";
   const badge = model.featured ? "Öne çıkan" : "Takıma özel";
   const image = modelImageAttributes(
     model,
-    "(max-width: 35rem) calc(100vw - 2rem), (max-width: 52rem) 50vw, (max-width: 68rem) 33vw, 25vw",
+    "(max-width: 52rem) 46vw, (max-width: 68rem) 33vw, 25vw",
   );
-  return `<article class="model-card" data-model-card data-sport="${model.sport}" data-model-id="${model.id}" aria-labelledby="model-title-${model.id}">
+  return `<article class="model-card${model.collar ? " model-card--kit" : ""}" data-model-card data-sport="${model.sport}" data-model-id="${model.id}" aria-labelledby="model-title-${model.id}">
     <div class="model-card__media">
       <a class="model-card__image-link" href="${detailUrl}" aria-label="${model.id} modelinin ayrıntılarını incele">
         <img src="${model.image}"${image.responsive} alt="${escapeHtml(model.alt)}" width="${image.width}" height="${image.height}" ${eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'}>
@@ -401,7 +398,7 @@ function modelCard(model, eager = false) {
       </div>
       <p class="model-card__summary">${escapeHtml(cardCopy)}</p>
       <ul class="model-card__features" aria-label="Kişiselleştirme seçenekleri">
-        <li>Renk uyarlama</li>
+        <li>${model.collar ? "Hazır tasarım" : "Renk uyarlama"}</li>
         <li>Logo · isim · numara</li>
       </ul>
       <div class="model-card__actions">
@@ -490,6 +487,13 @@ const salesDeliveredItems = [
   ["/assets/references/uretim-lacivert-forma-sort-takimi.webp", "Numara baskılı lacivert beyaz forma ve şort takımı", 900, 1200],
 ];
 
+// Sayfa görseli olarak bir model: 640 px kopya
+function modelPhoto(id) {
+  const model = models.find((item) => item.id === id);
+  return { src: model.image.replace(".webp", "-640.webp"), alt: model.alt, width: 640, height: 768 };
+}
+
+const SALES_HERO_SIZES = "(max-width: 52rem) 46vw, 22vw";
 function modelsById(ids) {
   return ids.map((id) => models.find((model) => model.id === id)).filter(Boolean);
 }
@@ -498,7 +502,7 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
   const wa = whatsappUrl(whatsappMessage);
   const heroImages = heroModels
     .map((model, index) => {
-      const image = modelImageAttributes(model, "(max-width: 52rem) 46vw, 22vw");
+      const image = modelImageAttributes(model, SALES_HERO_SIZES);
       const loading = index === 0 ? 'loading="eager" fetchpriority="high"' : index < 2 ? 'loading="eager"' : 'loading="lazy"';
       return `<a class="sales-hero__shot" href="${modelUrl(model)}" aria-label="${model.id} modelini incele"><img src="${model.image}"${image.responsive} alt="${escapeHtml(model.alt)}" width="${image.width}" height="${image.height}" ${loading}><span>${model.id}</span></a>`;
     })
@@ -528,7 +532,7 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
         <p class="sales-prices__note">Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet · Aynı branşta karışık sipariş verilebilir · Kaleci forması +50₺ · Ödeme: Havale / EFT · Tasarımı görmeden üretime geçmiyoruz · <a href="/teklif/">Tüm fiyat detayları</a></p>
       </div></section>
       <section class="models-section sales-models" id="modeller"><div class="container">
-        ${sectionIntro("Popüler modeller", titles.models || "Takımların en çok seçtiği modeller.", "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
+        ${sectionIntro("Modeller", titles.models || "Öne çıkan modeller.", "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
         ${modelGrid(gridModels)}
         <div class="section-action"><a class="button button--ghost" href="/modeller/">Tüm Modeller</a></div>
       </div></section>
@@ -596,6 +600,8 @@ const homeFaq = [
   ],
 ];
 
+const homeHero = models.find(({ id }) => id === "FK-105");
+const homeHeroImage = modelImageAttributes(homeHero, "(max-width: 52rem) 92vw, 38vw");
 const featuredModels = models.filter((model) => model.featured).slice(0, 6);
 
 writePage("/", {
@@ -603,7 +609,7 @@ writePage("/", {
   description:
     "Futbol, basketbol ve voleybol takımları için özel forma tasarımı ve süblimasyon üretimi. Model seçin, fiyatları inceleyin, siparişinizi başlatın.",
   pageClass: "home-page",
-  preloadImage: "/assets/models/fk-007.webp",
+  preloadImage: homeHeroImage.preload,
   schemas: [organizationSchema(), faqSchema(homeFaq)],
   body: `
     <section class="hero">
@@ -624,8 +630,8 @@ writePage("/", {
         </div>
         <div class="hero__visual">
           <div class="hero__image-frame">
-            <img src="/assets/models/fk-007.webp" srcset="/assets/models/fk-007-640.webp 640w, /assets/models/fk-007.webp 1000w" sizes="(max-width: 52rem) 92vw, 38vw" alt="FK-007 mor, sarı ve turuncu özel forma ve şort modeli" width="1000" height="1250" loading="eager" fetchpriority="high">
-            <span class="hero__model-code">FK-007</span>
+            <img src="${homeHero.image}"${homeHeroImage.responsive} alt="${escapeHtml(homeHero.alt)}" width="${homeHeroImage.width}" height="${homeHeroImage.height}" loading="eager" fetchpriority="high">
+            <span class="hero__model-code">${homeHero.id}</span>
           </div>
           <div class="hero__note"><span>01</span><p>Modeli seç</p><strong>Renklerini ve takım detaylarını birlikte uyarlayalım.</strong></div>
         </div>
@@ -729,15 +735,15 @@ writePage("/modeller/", {
     ${innerHero({
       eyebrow: "Model kataloğu",
       title: "Takımına uygun modeli bul.",
-      copy: "Model koduyla ara, branşa göre filtrele, favorilerini tek listede topla. Her model takım renklerine göre yeniden ele alınabilir.",
-      image: { src: "/assets/models/fk-031.webp", alt: "FK-031 özel futbol forma modeli", width: 640, height: 800 },
+      copy: "Model koduyla ara, branşa göre filtrele, favorilerini tek listede topla. Beğendiğin modele logonu, isim ve numaranı ekle.",
+      image: modelPhoto("FK-107"),
     })}
     <section class="catalog-section">
       <div class="container">
         <div class="catalog-toolbar" data-catalog-toolbar>
           <label class="search-field">
             <span>Model kodu ara</span>
-            <input type="search" placeholder="Örn. FK-007" autocomplete="off" data-model-search>
+            <input type="search" placeholder="Örn. FK-105" autocomplete="off" data-model-search>
           </label>
           <div class="filter-group" role="group" aria-label="Branşa göre filtrele">
             <button type="button" class="filter-button is-active" data-model-filter="all" aria-pressed="true">Tümü</button>
@@ -768,7 +774,7 @@ const categoryConfig = {
     eyebrow: "Futbol formaları",
     heading: "Futbol forması yaptırma: takımına özel modeller.",
     copy: "Halı saha ekipleri, okul takımları, turnuva kadroları ve kulüpler için modelden siparişe uzanan sade bir akış.",
-    image: { src: "/assets/models/fk-007.webp", alt: "FK-007 özel futbol forma ve şort modeli", width: 1000, height: 1250 },
+    image: modelPhoto("FK-106"),
     faq: [
       ["Futbol forması en az kaç adet yaptırılır?", `Forma + şort veya forma + şort + çorap setleri en az ${COMMERCE.minSet}, tek üst forma en az ${COMMERCE.minSingle} adetten başlar. ${MIXED_TEXT}`],
       ["Futbol formalarına isim ve numara eklenebilir mi?", "İsim, numara, logo ve sponsor bilgileri tasarım aşamasında modele uygulanabilir."],
@@ -877,9 +883,9 @@ const productDetailConfig = {
   },
 };
 
-// Hazır desen kodları: assets/data/desenler.json (branş sırası futbol, basketbol, voleybol).
+// Hazır desen kodları: assets/data/desenler.json (basketbol ve voleybol).
 // Dosyalar /assets/onizleme/desen/<kod>.jpg (1650 px yükseklik) ve <kod>-k.jpg (180 px küçük kopya);
-// branş koddan anlaşılır (FK-B, FK-V, diğerleri futbol).
+// branş koddan anlaşılır (FK-B, FK-V). Futbolda hazır desen yerine models.json'daki hazır modeller vardır.
 const sportOrder = { futbol: 0, basketbol: 1, voleybol: 2 };
 const patternCodes = JSON.parse(fs.readFileSync(path.join(root, "assets", "data", "desenler.json"), "utf8"))
   .sort((a, b) => sportOrder[a.sport] - sportOrder[b.sport] || a.code.localeCompare(b.code))
@@ -897,7 +903,7 @@ function designTool() {
   const hidden = ["sport", "collar", "scope", "pattern-code", "main-color", "accent-color", "shorts-color", "socks", "text-color", "back-text", "sponsor-text"];
   const checks = ["logo-left-none", "logo-left-alt", "logo-right-none", "sponsor-none", "has-name", "has-number", "shorts-logo", "shorts-number"];
   const files = ["logo-left", "logo-right", "sponsor", "design"];
-  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" aria-label="Forma tasarlama aracı" novalidate>
+  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" data-models="${models.map(({ id }) => id).join(",")}" data-designs="${models.filter(({ collar }) => collar).map(({ id, collar }) => `${id}:${collar}`).join("|")}" aria-label="Forma tasarlama aracı" novalidate>
         <div class="ft-stage" data-preview-stage data-view="takim">
           <canvas class="ft-canvas" width="1848" height="1888" role="img" aria-label="Seçimlerine göre forma ve şort önizlemesi"></canvas>
           <p class="ft-status" data-preview-status role="status">Forma hazırlanıyor…</p>
@@ -953,14 +959,15 @@ for (const model of models) {
     model,
     "(max-width: 68rem) calc(100vw - 2rem), 48vw",
   );
-  const related = models
-    .filter((candidate) => candidate.sport === model.sport && candidate.id !== model.id)
-    .slice(0, 3);
-  // Aranabilir ad: kod + renk/desen + branş (ör. "FK-001 Turkuaz Dalga Desenli Futbol Forması")
+  const sameSport = models.filter((candidate) => candidate.sport === model.sport);
+  // Futbolda sıradaki üç model önerilir, böylece her model sayfası farklı modellere bağlanır
+  const next = model.collar ? sameSport.indexOf(model) + 1 : 0;
+  const related = [...sameSport.slice(next), ...sameSport.slice(0, next)].filter((candidate) => candidate.id !== model.id).slice(0, 3);
+  // Aranabilir ad: kod + renk/desen + branş (ör. "FK-104 Mor Lila Çizgili Futbol Forması")
   const heading = `${model.id} ${model.label} ${config.label} Forması`;
   const minimum = minimumLabel(model.sport);
   const isVolleyball = model.sport === "voleybol";
-  const description = `${model.id} ${`${model.label} ${config.label} Forması`.toLocaleLowerCase("tr-TR")}: ${isVolleyball ? `${COMMERCE.minVolleyball} adetten` : `şortlu set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`}. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım.`;
+  const description = `${model.id} ${`${model.label} ${config.label} Forması`.toLocaleLowerCase("tr-TR")}: ${isVolleyball ? `${COMMERCE.minVolleyball} adetten` : `şortlu set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`}. ${model.collar ? "Logo" : "Renk, logo"}, isim ve numara takımına göre; ücretsiz tasarım.`;
   const offerMessage = `Merhaba, ${model.id} (${config.label}) modeli için teklif almak istiyorum.\nÜrün: ${isVolleyball ? "tek üst forma" : "forma + şort"}\nAdet: ${COMMERCE.minSet}`;
 
   writePage(route, {
@@ -968,7 +975,7 @@ for (const model of models) {
     description,
     pageClass: "product-page",
     ctaMessage: offerMessage,
-    preloadImage: model.image,
+    preloadImage: image.preload,
     schemas: [
       breadcrumbSchema([
         { name: "Ana Sayfa", path: "/" },
@@ -990,7 +997,7 @@ for (const model of models) {
           {
             "@type": "PropertyValue",
             name: "Kişiselleştirme",
-            value: "Renk, logo, sponsor, isim ve numara",
+            value: `${model.collar ? "Logo" : "Renk, logo"}, sponsor, isim ve numara`,
           },
         ],
         offers: {
@@ -1052,14 +1059,14 @@ for (const model of models) {
               <div><dt>Minimum sipariş</dt><dd>${minimum}</dd></div>
               <div><dt>Ürün kapsamı</dt><dd>${escapeHtml(config.scope)}</dd></div>
             </dl>
-            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında 5 adımda tamamla. Model kodu siparişine eklenir.</p></div>
+            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> ${model.collar ? "Logonu, takım adını" : "Renkleri, logonu"}, isim-numarayı ve oyuncu listesini tasarım aracında tamamla. Model kodu siparişine eklenir.</p></div>
             <p class="product-detail__note">Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta. İmalat süresi tasarım onayından sonra 5–7 iş günüdür.</p>
             <div class="product-detail__accordions">
               <details open><summary>Model ve ürün bilgileri</summary><div><ul><li>Model kodu: ${model.id}</li><li>Branş: ${escapeHtml(config.label)}</li><li>Ürün kapsamı: ${escapeHtml(config.scope)}</li><li>Minimum sipariş: ${minimum}</li></ul></div></details>
-              <details><summary>Kişiselleştirme seçenekleri</summary><div><ul><li>Takım renkleri</li><li>Logo ve sponsor</li><li>Oyuncu ismi ve forma numarası</li><li>Beden dağılımı</li></ul></div></details>
+              <details><summary>Kişiselleştirme seçenekleri</summary><div><ul><li>${model.collar ? "Takım adı" : "Takım renkleri"}</li><li>Logo ve sponsor</li><li>Oyuncu ismi ve forma numarası</li><li>Beden dağılımı</li></ul></div></details>
               <details><summary>Üretim ve teslimat süreci</summary><div><p>Tasarım onaylandıktan sonra imalat 5–7 iş günü sürer. Ardından sipariş kargoyla Türkiye geneline gönderilir; kargo süresi buna dahil değildir.</p></div></details>
               <details><summary>Beden ve bakım bilgisi</summary><div><p>Çocuk ve yetişkin beden seçenekleri ile kullanılacak ürüne uygun bakım talimatları sipariş öncesinde doğrulanır.</p></div></details>
-              <details><summary>Ürün açıklaması</summary><div><p>${escapeHtml(model.summary)} Görseldeki model takım renklerine ve kimlik öğelerine göre yeniden ele alınabilir.</p></div></details>
+              <details><summary>Ürün açıklaması</summary><div><p>${escapeHtml(model.summary)}${model.collar ? "" : " Görseldeki model takım renklerine ve kimlik öğelerine göre yeniden ele alınabilir."}</p></div></details>
             </div>
             <div class="product-detail__trust" aria-label="Sipariş avantajları"><span>${minimum}</span><span>Ücretsiz tasarım desteği</span><span>Tasarım onayı</span></div>
           </div>
@@ -1076,9 +1083,9 @@ for (const model of models) {
       </section>
       <section class="product-information">
         <div class="container">
-          ${sectionIntro("Ürün bilgileri", `${model.id} modelini takım renklerine uyarla`, "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
+          ${sectionIntro("Ürün bilgileri", `${model.id} modelini ${model.collar ? "takımına" : "takım renklerine"} uyarla`, "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
           <div class="product-information__grid">
-            <article><span>01</span><h3>Renk uyarlama</h3><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p></article>
+            <article><span>01</span>${model.collar ? "<h3>Hazır tasarım</h3><p>Desen, renk ve yaka görseldeki gibi basılır.</p>" : "<h3>Renk uyarlama</h3><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p>"}</article>
             <article><span>02</span><h3>Takım kimliği</h3><p>Arma, sponsor, oyuncu ismi ve forma numarası tasarıma eklenebilir.</p></article>
             <article><span>03</span><h3>Beden planı</h3><p>Oyuncu listesi ve beden dağılımı üretim onayından önce birlikte kontrol edilir.</p></article>
             <article><span>04</span><h3>Tasarım onayı</h3><p>Hazırlanan takım görünümü onaylanmadan üretime başlanmaz.</p></article>
@@ -1100,7 +1107,7 @@ for (const model of models) {
         <div class="container product-faq__grid">
           ${sectionIntro("Sık sorulanlar", `${model.id} hakkında merak edilenler`, "Ürüne ve güncel üretim planına göre değişebilecek bilgiler sipariş görüşmesinde doğrulanır.")}
           <div class="faq-list">
-            <details open><summary>Bu modelin renkleri değiştirilebilir mi?</summary><div><p>Evet. Model takımının ana ve yardımcı renklerine göre tasarım aşamasında yeniden düzenlenebilir.</p></div></details>
+            ${model.collar ? "<details open><summary>Bu modelde neleri değiştirebilirim?</summary><div><p>Logo, reklam, takım adı, isim ve numara sana özel olur. Desen, renk ve yaka görseldeki gibi basılır.</p></div></details>" : "<details open><summary>Bu modelin renkleri değiştirilebilir mi?</summary><div><p>Evet. Model takımının ana ve yardımcı renklerine göre tasarım aşamasında yeniden düzenlenebilir.</p></div></details>"}
             <details><summary>İsim, numara, logo ve sponsor eklenebilir mi?</summary><div><p>Evet. Oyuncu ismi, forma numarası, takım arması ve sponsor görselleri tasarım onayına eklenebilir.</p></div></details>
             <details><summary>Güncel forma fiyatları nerede?</summary><div><p>Üst forma, forma + şort ve çorap fiyatlarını Fiyatlar sayfasında görebilirsin.</p></div></details>
           </div>
@@ -1116,9 +1123,9 @@ for (const model of models) {
   });
 }
 
-const salesFootballModels = modelsById(["FK-031", "FK-007", "FK-001", "FK-002", "FK-005", "FK-027", "FK-019", "FK-009"]);
-const salesMixedModels = modelsById(["FK-031", "FK-007", "FK-001", "FK-002", "FK-005", "FK-B-001", "FK-B-004", "FK-V-001"]);
-const salesHeroModels = modelsById(["FK-031", "FK-007", "FK-027", "FK-019"]);
+const salesFootballModels = modelsById(["FK-107", "FK-106", "FK-105", "FK-114", "FK-101", "FK-103", "FK-112", "FK-111"]);
+const salesMixedModels = modelsById(["FK-107", "FK-106", "FK-105", "FK-114", "FK-101", "FK-B-001", "FK-B-004", "FK-V-001"]);
+const salesHeroModels = modelsById(["FK-107", "FK-106", "FK-105", "FK-114"]);
 
 const servicePages = [
   {
@@ -1128,7 +1135,7 @@ const servicePages = [
     eyebrow: "Halı saha takımları",
     heading: "Maç saati belli. Forman da net olsun.",
     copy: "Model kodunu seç, takım renklerini belirle, oyuncu listesini hazırla. Sipariş için gereken bilgileri tek akışta topla.",
-    image: { src: "/assets/models/fk-027.webp", alt: "FK-027 lacivert ve bordo halı saha forma modeli", width: 640, height: 800 },
+    image: modelPhoto("FK-114"),
     cards: [
       ["Model ve renk", "Hazır model üzerinden takım renkleri ve tasarım yönü belirlenir."],
       ["İsim ve numara", "Oyuncu bilgileri düzenli takım listesiyle paylaşılır."],
@@ -1155,8 +1162,8 @@ const servicePages = [
     eyebrow: "Özel tasarım",
     heading: "Takıma özel forma: kendi deseninle tasarla.",
     copy: "Hazır model seçmek zorunda değilsin. Forma tasarla aracında desenini yükle, formanın üzerinde anında gör; logo ve oyuncu listesiyle birlikte siparişini oluştur.",
-    designLink: { href: "/forma-tasarla/?desen=kendi", title: "Kendi desenini formanın üzerinde gör.", copy: "Forma tasarla aracı \"Kendi desenim\" sekmesiyle açılır. Desenini yükle; logo, sponsor, isim, numara ve oyuncu listesini 5 adımda tamamla." },
-    image: { src: "/assets/models/fk-019.webp", alt: "FK-019 beyaz ve yeşil özel futbol forma modeli", width: 640, height: 800 },
+    designLink: { href: "/forma-tasarla/?desen=kendi", title: "Kendi desenini formanın üzerinde gör.", copy: "Forma tasarla aracı \"Kendi desenim\" sekmesiyle açılır. Desenini yükle; logo, sponsor, isim, numara ve oyuncu listesini tek ekranda tamamla." },
+    image: modelPhoto("FK-112"),
     cards: [
       ["Takım renkleri", "Ana ve yardımcı renkleri görünür bir hiyerarşiyle belirle."],
       ["Arma ve sponsor", "Logo dosyalarını mümkün olan en temiz hâliyle paylaş."],
@@ -1178,7 +1185,7 @@ const servicePages = [
     title: "Forma Şort Takımı Yaptırma",
     metaTitle: "Forma Şort Takımı Yaptırma | 5 Adetten – Forma Kutusu",
     description: "Forma + şort veya forma + şort + çorap takımını 5 adetten yaptır. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, 5–7 iş günde üretim.",
-    titles: { prices: "5 adetten forma + şort + çorap seti", models: "Takımların en çok seçtiği modeller", delivered: "Teslim ettiğimiz takımlar" },
+    titles: { prices: "5 adetten forma + şort + çorap seti", models: "Öne çıkan forma + şort modelleri", delivered: "Teslim ettiğimiz takımlar" },
     faqTitle: "Forma şort takımı hakkında sık sorulanlar",
     guide: [
       ["Set fiyatına neler dahil?", "Takımına özel süblimasyon baskı, ücretsiz tasarım, isim, numara, arma ve sponsor yerleşimi set fiyatının içindedir. Hazırlanan görseli onaylamadan üretime geçilmez. Kargo ücreti alıcıya aittir, ödeme Havale / EFT ile yapılır."],
@@ -1189,7 +1196,7 @@ const servicePages = [
     heading: "Forma şort takımı yaptırma: üst ve alt aynı takım dilinde.",
     copy: "Deseni seç; logonu, kulüp ismini ve yaka tipini forma tasarla aracında forma ve şort üzerinde anında gör, siparişini oluştur.",
     designLink: { href: "/forma-tasarla/", title: "Forma ve şortu birlikte tasarla.", copy: "Desenini seç, şort rengini ve paça logo-numarasını belirle; forma ve şortu aynı önizlemede gör, siparişini aynı sayfada tamamla." },
-    image: { src: "/assets/models/fk-007.webp", alt: "FK-007 özel forma ve şort takımı", width: 1000, height: 1250 },
+    image: modelPhoto("FK-106"),
     cards: [
       ["Tek tasarım dili", "Forma ve şort renklerini birbiriyle uyumlu ele al."],
       ["Adet planı", "Forma ve şort adetlerini ayrı ayrı teyit et."],
@@ -1212,7 +1219,7 @@ const servicePages = [
     heading: "Forma tasarla: takımının formasını anında gör.",
     copy: "Deseni seç, branşı ve yaka tipini belirle; logonu, sponsorunu, kulüp ismini ve numaranı forma ve şort üzerinde canlı önizle. Beğendiğin tasarımı aynı sayfada siparişe çevir.",
     designTool: true,
-    image: { src: "/assets/models/fk-007.webp", alt: "Forma tasarla aracıyla hazırlanan forma ve şort", width: 1000, height: 1250 },
+    image: modelPhoto("FK-106"),
     cards: [
       ["Deseni seç", "Branşa göre desen galerisinden takımına uygun modeli bul."],
       ["Takım kimliği", "Logo, sponsor, kulüp ismi ve numarayı formanın üzerinde gör."],
@@ -1231,11 +1238,11 @@ const servicePages = [
           <p>Yarım kalan tasarımın aynı cihazda saklanır; yüklediğin dosyaları geri döndüğünde yeniden eklemen gerekir.</p>`],
         ["Desen seçenekleri ne anlama gelir?", `<ul>
           <li><strong>Renkli:</strong> Ana rengini ve desen rengini istediğin gibi değiştirebileceğin sade ve geometrik desenlerdir.</li>
-          <li><strong>Hazır desen:</strong> Daha hareketli ve detaylı, sabit renkli desenlerdir. Başka renkte istersen sipariş notuna yazabilirsin.</li>
+          <li><strong>Hazır desen:</strong> Rengi ve deseni hazır tasarımlardır. Logonu, takım adını, isim ve numaranı üzerine eklersin. Başka renkte istersen sipariş notuna yazabilirsin.</li>
           <li><strong>Kendi desenim:</strong> Takımına özel desen veya tasarım görsellerini yükleyebildiğin bölümdür. En fazla 5 dosya yüklenebilir.</li></ul>`],
         ["Formayı nasıl kişiselleştiririm?", `<ul>
           <li><strong>Renk:</strong> Formanın ana rengini ve desen rengini seç; listede yoksa kendi rengini belirle.</li>
-          <li><strong>Yaka:</strong> Futbol formasında sıfır yaka, V yaka veya polo yaka seç.</li>
+          <li><strong>Yaka:</strong> Futbolda sıfır yaka, V yaka veya polo yaka seç. Hazır desenlerde yaka görseldeki gibidir.</li>
           <li><strong>Logo:</strong> Göğüs logolarını, Türk bayrağını ve forma önü reklamını ekle. Logo dosyan yoksa reklamı yazı olarak girebilirsin.</li>
           <li><strong>Yazı:</strong> Sırttaki takım adını, yazı rengini, oyuncu ismi ve numara olup olmayacağını belirle.</li>
           <li><strong>Şort:</strong> Tek üst, şortlu veya çoraplı set seç; şort ve çorap rengini belirle.</li></ul>
@@ -1272,7 +1279,7 @@ const servicePages = [
       ["Kaleci formasının tasarımı", "Kaleci formasının renk ve desen tercihini sipariş notuna yazabilirsin; tasarım aşamasında takım formasıyla birlikte netleşir ve son görsel onayına sunulur. İsim, numara, arma ve sponsor kaleci formasına da uygulanır."],
       ["Hangi takımlar için?", "<a href=\"/futbol/\">Futbol</a> ve <a href=\"/hali-saha-formasi/\">halı saha</a> takımlarının kaleci formaları bu şekilde hazırlanır. Tasarımı önizlemek için <a href=\"/forma-tasarla/\">Forma tasarla</a> sayfasını kullanabilirsin."],
     ],
-    image: { src: "/assets/models/fk-027.webp", alt: "Takıma özel futbol ve kaleci forması", width: 640, height: 800 },
+    image: modelPhoto("FK-114"),
     cards: [
       ["Uzun kol", "Kaleci forması uzun kollu hazırlanır."],
       ["+50₺ fark", "Kaleci başına 50₺ fiyat farkı eklenir."],
@@ -1303,7 +1310,7 @@ const servicePages = [
       ["Fiyat ve minimum adet", `${MIN_TEXT} Çocuk bedenlerinde fiyat farkı yoktur; yetişkin bedenleriyle aynı fiyatlar geçerlidir: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺, tek şort 150₺, tek çorap 50₺. Sipariş formu toplam tutarı otomatik hesaplar.`],
       ["Okul ve turnuva takımları", "Kalabalık okul kadroları ve turnuvalar için <a href=\"/okul-turnuva-formasi/\">okul ve turnuva forması</a> sayfasındaki planlama önerilerine göz atabilir, tasarımı <a href=\"/forma-tasarla/\">Forma tasarla</a> sayfasında önizleyebilirsin."],
     ],
-    image: { src: "/assets/models/fk-001.webp", alt: "Çocuk takımları için özel forma modeli", width: 640, height: 800 },
+    image: modelPhoto("FK-103"),
     cards: [
       ["Çocuk bedenleri", "116, 128, 140, 152 ve 164 bedenleri seçilebilir."],
       ["Karma liste", "Çocuk ve yetişkin bedenleri aynı siparişte."],
@@ -1328,7 +1335,7 @@ const servicePages = [
     eyebrow: "Okul ve turnuva",
     heading: "Okul takımı ve turnuva forması: kalabalık kadrolar için düzenli sipariş.",
     copy: "Öğrenci, çalışan veya turnuva kadrolarında farklı bedenleri, isimleri ve numaraları tek listede toplayarak hata riskini azalt.",
-    image: { src: "/assets/models/fk-001.webp", alt: "FK-001 okul ve turnuva takımları için özel forma modeli", width: 640, height: 800 },
+    image: modelPhoto("FK-103"),
     cards: [
       ["Tek takım listesi", "Oyuncu adı, numarası ve bedeni aynı dosyada tutulur."],
       ["Farklı bedenler", "Çocuk ve yetişkin beden ihtiyacı sipariş öncesinde teyit edilir."],
@@ -1450,7 +1457,7 @@ for (const service of servicePages) {
     title: service.metaTitle || service.title,
     description: service.description,
     pageClass: `service-page sales-page${service.pageClass ? ` ${service.pageClass}` : ""}`,
-    preloadImage: (service.heroModels || salesHeroModels)[0].image,
+    preloadImage: modelImageAttributes((service.heroModels || salesHeroModels)[0], SALES_HERO_SIZES).preload,
     hideCtaOnHero: true,
     schemas,
     body: salesLandingBody({
@@ -1482,7 +1489,7 @@ writePage("/nasil-siparis-verilir/", {
   ],
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Nasıl Sipariş Verilir?", path: "/nasil-siparis-verilir/" }])}
-    ${innerHero({ eyebrow: "Sipariş rehberi", title: "Forma siparişi nasıl verilir? Sırayla ilerle.", copy: "Model, takım bilgisi, tasarım onayı ve üretim adımlarını tek kontrol listesinde takip et.", image: { src: "/assets/models/fk-009.webp", alt: "FK-009 özel futbol forma modeli", width: 640, height: 800 } })}
+    ${innerHero({ eyebrow: "Sipariş rehberi", title: "Forma siparişi nasıl verilir? Sırayla ilerle.", copy: "Model, takım bilgisi, tasarım onayı ve üretim adımlarını tek kontrol listesinde takip et.", image: modelPhoto("FK-109") })}
     <section class="timeline-section"><div class="container">
       <ol class="timeline">
         <li><span>01</span><div><h2>Branşı ve modeli seç</h2><p>Futbol, basketbol veya voleybol kataloğundan beğendiğin model kodunu not al. Hazır model seçmek zorunlu değil; tasarım yönünü de anlatabilirsin.</p></div></li>
@@ -1828,7 +1835,7 @@ const guideArticles = [
     intro: "İyi bir forma siparişi yalnızca güzel bir model seçmekle başlamaz. Kararları doğru sırayla vermek; yanlış beden, eksik numara ve son dakika değişikliği riskini azaltır. Bu rehber, takım formasını ilk kez yaptıranlar için adım adım bir kontrol listesi sunar.",
     sections: [
       ["1. Kullanım amacını belirle", "Formayı nerede ve ne sıklıkla kullanacağınızı en başta konuşun. Haftalık halı saha maçları, okul takımı, şirket turnuvası ya da kulüp ligi farklı ihtiyaçlar doğurur: kadro büyüklüğü, kaleci sayısı, çocuk beden ihtiyacı ve hedef tarih bu bağlamdan çıkar. Sipariş mesajının ilk satırına kullanım amacını yazmak, tasarım ekibinin doğru soruları sormasını sağlar."],
-      ["2. Modeli seç ya da tasarım yönünü anlat", "Hazır bir model kodu iletişimi en çok hızlandıran bilgidir. Model kataloğundan beğendiğiniz desenin kodunu (ör. FK-001) not edin; renkler takımınıza göre yeniden düzenlenebilir. Hazır modellerden birini seçmek istemiyorsanız kendi deseninizi yükleyebilir ya da beğendiğiniz renk ve desen yönünü kısa cümlelerle anlatabilirsiniz. Forma tasarla aracıyla deseni, logoyu ve numarayı formanın üzerinde önceden görmek kararı kolaylaştırır."],
+      ["2. Modeli seç ya da tasarım yönünü anlat", "Hazır bir model kodu iletişimi en çok hızlandıran bilgidir. Model kataloğundan beğendiğiniz desenin kodunu (ör. FK-104) not edin. Hazır modellerden birini seçmek istemiyorsanız kendi deseninizi yükleyebilir ya da beğendiğiniz renk ve desen yönünü kısa cümlelerle anlatabilirsiniz. Forma tasarla aracıyla deseni, logoyu ve numarayı formanın üzerinde önceden görmek kararı kolaylaştırır."],
       ["3. Ürün kapsamını en başta ayır", "Sadece üst forma mı, forma ve şort mu, yoksa çorap da dahil mi? Kapsam fiyatı doğrudan etkiler: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺. Kaleci forması uzun kollu hazırlandığı için kaleci başına 50₺ fark eklenir. Kapsamı sonradan değiştirmek listeyi ve hesabı yeniden yapmayı gerektirdiğinden bu kararı ilk adımda verin."],
       ["4. Adet ve beden dağılımını tek listede topla", "Forma + şort setleri 5, tek üst forma 7 adetten başlar; voleybolda en az 5 adet yeterlidir. Her oyuncunun adını, numarasını ve bedenini tek bir güncel listede tutun; farklı mesajlara dağılmış bilgiler hataların en yaygın kaynağıdır. Çocuk ve yetişkin bedenleri aynı siparişte olabilir. Takım listesi şablonunu indirip doldurmak ya da sipariş formundaki listeyi kullanmak bu adımı hızlandırır."],
       ["5. Logo ve sponsor dosyalarını hazırla", "Takım arması ve sponsor logolarını mümkün olan en net hâliyle hazırlayın. Arka planı saydam PNG ya da vektörel dosyalar en temiz sonucu verir; telefonla çekilmiş bir fotoğraf ön değerlendirme için yeterli olsa da baskıda keskinlik kaybı yaşanabilir. Hangi logonun göğsün hangi tarafına, hangisinin forma önüne geleceğini de not edin."],

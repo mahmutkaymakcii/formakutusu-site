@@ -25,6 +25,8 @@
 .ft-history button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #ffffffb3; }
 .ft-history button:disabled { opacity: .4; cursor: default; }
 .ft-views { position: absolute; z-index: 2; right: .6rem; bottom: .6rem; display: flex; gap: 2px; padding: 3px; border-radius: .9rem; background: #0a0e15e0; color: #fff; font-size: .875rem; font-weight: 700; }
+.ft-stage[data-photo] .ft-canvas { border-radius: 1rem; }
+.ft-stage[data-photo] .ft-views { display: none; }
 .ft-views button { height: 2.5rem; padding: 0 .7rem; border-radius: .7rem; font-weight: 700; }
 .ft-views [aria-pressed="true"] { background: #fff; color: #0a0e15; }
 .ft-notice { position: absolute; z-index: 3; top: 3.9rem; right: .75rem; left: .75rem; width: fit-content; max-width: 30rem; margin: 0 auto; padding: .5rem .85rem; border-radius: .75rem; background: #0a0e15eb; color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.4; }
