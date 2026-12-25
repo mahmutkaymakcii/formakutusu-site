@@ -556,9 +556,10 @@
 
   // Dosyaları tek istekte sipariş koduyla kaydeder (functions/api/siparis.js). Gövde: 4 bayt liste
   // uzunluğu + JSON dosya listesi + dosyalar arka arkaya. Başarısızsa null döner.
-  // Mesajdaki bağlantı her zaman formakutusu.com adresidir. Önizleme adreslerinde kayıt ayrı bir depoda
-  // durduğu için orada mesaja bağlantı konmaz, yalnızca sipariş kodu yazılır.
-  const livePage = /^((www\.)?formakutusu\.com|formakutusu-site\.pages\.dev)$/.test(location.hostname);
+  // Canlı sitede bağlantı her zaman formakutusu.com adresiyle yazılır. Önizleme adreslerinde kayıt ayrı bir
+  // depoda durduğu için o adres kullanılır; adında "claude" geçen adres müşteriye hiçbir zaman gönderilmez.
+  const linkBase = /^((www\.)?formakutusu\.com|formakutusu-site\.pages\.dev)$/.test(location.hostname) ? FK.SITE_URL
+    : /claude/i.test(location.hostname) ? "" : location.origin;
   const MAX_ORDER_UPLOAD = 40 * 1024 * 1024;
   async function saveOrderFiles(files) {
     if (files.reduce((sum, { file }) => sum + file.size, 0) > MAX_ORDER_UPLOAD) return null;
@@ -576,7 +577,7 @@
       });
       if (!response.ok) return null;
       const { code } = await response.json();
-      return code ? { code, path: `/siparis/${code}`, url: livePage ? `${FK.SITE_URL}/siparis/${code}` : "" } : null;
+      return code ? { code, path: `/siparis/${code}`, url: linkBase && `${linkBase}/siparis/${code}` } : null;
     } catch {
       return null;
     } finally {
@@ -608,9 +609,9 @@
       const saved = files.length ? await saveOrderFiles(files) : null;
       const message = buildMessage(saved);
       navigator.clipboard?.writeText(message).catch(() => {});
-      drawResult(files, saved, message);
+      const messageOpened = drawResult(files, saved, message);
       showResult(true);
-      FK.openWhatsApp(message, { stay: true });
+      if (FK.openWhatsApp(message, { stay: true })) messageOpened();
     } finally {
       sending = false;
       $("send").disabled = false;
@@ -627,34 +628,55 @@
   }
   $("result-back").addEventListener("click", () => showResult(false));
 
-  // wa.me bağlantısı dosya taşıyamaz: forma görseli telefonun paylaşma menüsünden ayrıca gönderilir
+  // wa.me bağlantısı dosya taşıyamaz: forma görseli telefonun paylaşma menüsünden ayrıca gönderilir.
+  // Mesaj açılınca öne ikinci adım çıkar; WhatsApp'tan dönen müşteri görselin sırada olduğunu görür.
   function drawResult(files, saved, message) {
     const node = (tag, props, ...children) => { const item = Object.assign(document.createElement(tag), props); item.append(...children); return item; };
-    const share = (list, label) => {
-      const button = node("button", { type: "button", className: "ft-button ft-button--quiet", textContent: label });
-      button.addEventListener("click", () => navigator.share({ files: list }).catch(() => {}));
-      return button;
-    };
-    const download = (file, label, className) => node("a", { href: URL.createObjectURL(file), download: file.name, textContent: label, className });
-    const steps = [node("a", { className: "ft-button", href: FK.whatsappUrl(message), target: "_blank", rel: "noopener noreferrer", textContent: "1. WhatsApp mesajını gönder" })];
+    const preview = files.find(({ label }) => label === "Forma önizlemesi")?.file;
+    const photo = preview && new File([preview], `${saved?.code || "forma-kutusu"}-forma.jpg`, { type: preview.type });
+    // Mesajda dosya bağlantısı varsa logolar oradan açılır; yoksa hepsi görselle birlikte gönderilir
+    const others = saved?.url ? [] : files.filter(({ file }) => file !== preview).map(({ file }) => file);
+    const all = [photo, ...others].filter(Boolean);
+    const what = others.length ? "görselini ve dosyalarını" : "görselini";
+
+    const first = node("a", { className: "ft-button", href: FK.whatsappUrl(message), target: "_blank", rel: "noopener noreferrer", textContent: "1. WhatsApp mesajını gönder" });
+    const title = node("strong", { textContent: `2. Forma ${what} gönder` });
+    const hint = node("p", { textContent: "Mesajı gönderdikten sonra bu sayfaya dön." });
     const content = [];
-    if (saved) {
-      const shirt = files.find(({ label }) => label === "Forma önizlemesi")?.file;
-      if (shirt) {
-        const photo = new File([shirt], `${saved.code}-forma.jpg`, { type: shirt.type });
-        steps.push(navigator.canShare?.({ files: [photo] }) ? share([photo], "2. Forma görselini gönder") : download(photo, "2. Forma görselini indir ve gönder", "ft-button ft-button--quiet"));
-      }
-      content.push(node("p", { className: "ft-code" }, "Sipariş kodun ", node("strong", { textContent: saved.code })),
-        node("p", {}, `Mesajı gönder, bu sayfaya dön, forma görselini de aynı sohbete gönder. ${files.length > 1 ? "Logoların bu koda kaydedildi, yeniden göndermen gerekmez." : ""}`),
-        ...steps, node("a", { className: "ft-link", href: saved.path, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
-    } else {
-      const all = files.map(({ file }) => file);
-      content.push(node("p", {}, files.length ? "Dosyalar kaydedilemedi. Mesajı gönderdikten sonra şu dosyaları da aynı sohbete gönder:" : "Mesajı WhatsApp'tan gönder, gerisini oradan tamamlayalım."));
-      if (files.length) content.push(node("ul", {}, ...files.map(({ label, file }) => node("li", {}, download(file, `${label}: indir`, "ft-link")))));
-      if (files.length && navigator.canShare?.({ files: all })) steps.push(share(all, "2. Dosyaları gönder"));
-      content.push(...steps);
+    if (saved) content.push(node("p", { className: "ft-code" }, "Sipariş kodun ", node("strong", { textContent: saved.code })));
+    content.push(first);
+
+    let messageOpened = () => {};
+    if (all.length) {
+      const canShare = navigator.canShare?.({ files: all });
+      const send = canShare
+        ? node("button", { type: "button", className: "ft-button ft-button--quiet", textContent: "WhatsApp'a gönder" })
+        : node("a", { className: "ft-button ft-button--quiet", href: URL.createObjectURL(all[0]), download: all[0].name, textContent: "Forma görselini indir" });
+      const how = canShare ? "Açılan menüden WhatsApp'ı, sonra mesajı yazdığın sohbeti seç." : "Görseli indir, WhatsApp'ta aynı sohbete ekle.";
+      const step = node("section", { className: "ft-step" },
+        ...(photo ? [node("img", { src: URL.createObjectURL(photo), alt: "Gönderilecek forma görseli" })] : []),
+        node("div", {}, title, hint), send);
+      messageOpened = () => {
+        if (step.classList.contains("is-now")) return;
+        step.classList.add("is-now");
+        first.textContent = "1. Mesajı yeniden aç";
+        first.classList.add("ft-button--quiet");
+        send.classList.remove("ft-button--quiet");
+        hint.textContent = `Sıra görselde. ${how}`;
+      };
+      if (canShare) send.addEventListener("click", () => navigator.share({ files: all }).then(() => {
+        title.textContent = "Görsel paylaşıldı";
+        hint.textContent = "WhatsApp'ta gitmediyse yeniden gönderebilirsin.";
+        send.textContent = "Yeniden gönder";
+        send.classList.add("ft-button--quiet");
+      }, () => {}));
+      first.addEventListener("click", () => messageOpened());
+      content.push(step);
+      if (!canShare) content.push(...files.filter(({ file }) => others.includes(file)).map(({ label, file }) => node("p", {}, node("a", { className: "ft-link", href: URL.createObjectURL(file), download: file.name, textContent: `${label}: indir` }))));
     }
+    if (saved) content.push(node("a", { className: "ft-link", href: saved.path, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
     $("result-content").replaceChildren(...content);
+    return () => messageOpened();
   }
 
   // ---------------------------------------------------------------------------

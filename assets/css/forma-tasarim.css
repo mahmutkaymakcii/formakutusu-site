@@ -123,6 +123,11 @@ label.ft-upload { cursor: pointer; }
 .ft-result { padding-top: .5rem; }
 .ft-result .ft-button { margin: .75rem 0; }
 .ft-result ul { margin: 0; padding: 0; list-style: none; }
+.ft-step { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0 .875rem; align-items: center; margin: .25rem 0 1rem; padding: .875rem; border-radius: 1rem; background: var(--ft-face); }
+.ft-step img { width: 5.5rem; height: 5.5rem; border-radius: .75rem; object-fit: cover; }
+.ft-step p { margin: .25rem 0 0; font-size: .875rem; line-height: 1.4; }
+.ft-step .ft-button { grid-column: 1 / -1; width: 100%; margin: .875rem 0 0; }
+.ft-step.is-now { box-shadow: 0 0 0 2px var(--ft-neon); }
 .ft-code { margin: 0; font-size: 1.125rem; }
 .ft-code strong { white-space: nowrap; }
 

@@ -198,6 +198,7 @@
     const popup = window.open(url, "_blank");
     if (popup) popup.opener = null;
     else if (!stay) window.location.assign(url);
+    return Boolean(popup);
   }
 
   function initNavigation() {

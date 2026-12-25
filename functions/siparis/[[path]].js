@@ -1,8 +1,6 @@
 // GET /siparis/<kod>: siparişin dosyaları. GET /siparis/<kod>/<sıra>: tek dosya (?indir=1 indirir).
 import { CODE_PATTERN, KEEP_SECONDS, isPhoto } from "../_orders.js";
 
-// Bağlantı kartında her zaman sitenin kendi adresi görünür
-const SITE_URL = "https://formakutusu.com";
 const BASE = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
   "X-Content-Type-Options": "nosniff",
@@ -55,7 +53,7 @@ export async function onRequestGet({ params, request, env }) {
         return `<li>${shot}<div><strong>${escape(file.label)}</strong><small>${escape(file.name)} · ${size(file.size)}</small></div><a class="button" href="${href}?indir=1">Orijinal dosyayı indir</a></li>`;
       })
       .join("");
-    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p><ul>${items}</ul>`, linkCard(`${SITE_URL}/siparis/${code}`, code, order.files));
+    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p><ul>${items}</ul>`, linkCard(`${new URL(request.url).origin}/siparis/${code}`, code, order.files));
   }
 
   const file = /^\d$/.test(index) ? order.files[Number(index)] : null;
