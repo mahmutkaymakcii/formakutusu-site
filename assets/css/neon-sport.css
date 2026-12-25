@@ -291,8 +291,13 @@ body.home-v2 .fk-promo--dark {
 }
 
 body.home-v2 .fk-promo--dark img {
-  -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 46%);
-  mask-image: linear-gradient(90deg, transparent 4%, #000 46%);
+  right: 3%;
+  width: 39%;
+  object-fit: contain;
+}
+
+body.home-v2 .fk-hero__model--back {
+  height: auto;
 }
 
 body.home-v2 .fk-promo--photo {
@@ -1105,6 +1110,48 @@ h3 {
 
 .model-card:hover .model-card__media img {
   transform: scale(1.045);
+}
+
+/* Ön + arka takım görsellerinde yakınlaşma kolları kestiği için kapalı */
+.model-card--kit:hover .model-card__media img,
+.sales-hero__shot--kit:hover img,
+.product-detail__gallery--kit[data-product-mode="full"] .product-detail__visual > a:hover img {
+  transform: none;
+}
+
+/* Kalp ve etiket formayı ve üstündeki yazıyı örtmesin: etiket yok, kalp köşede küçük */
+.model-card--kit .model-card__badges {
+  display: none;
+}
+
+.model-card--kit .favorite-button {
+  /* Düğme çerçevenin dışına taşmaz: taşarsa dokununca görsel yana kayıyor */
+  top: 0;
+  right: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0 0.5rem 0.5rem;
+  border-color: transparent;
+  background: radial-gradient(circle at calc(50% + 0.25rem) calc(50% - 0.25rem), rgb(8 10 14 / 70%) 0 0.78rem, transparent 0.83rem);
+  box-shadow: none;
+  font-size: 0.9rem;
+  backdrop-filter: none;
+}
+
+.model-card--kit .favorite-button[aria-pressed="true"] {
+  border-color: transparent;
+  background: radial-gradient(circle at calc(50% + 0.25rem) calc(50% - 0.25rem), var(--volt) 0 0.78rem, transparent 0.83rem);
+  box-shadow: none;
+}
+
+/* Görselin altındaki iletişim satırı düğmenin ve kodun altında kalmasın */
+.product-detail__gallery--kit .product-detail__visual > a > span {
+  display: none;
+}
+
+a.sales-hero__shot--kit span {
+  top: 0.5rem;
+  bottom: auto;
 }
 
 .model-card__badge {
@@ -2939,27 +2986,6 @@ body .mobile-cta.mobile-cta--pair {
     display: none;
   }
 
-  /* Ön + arka takım görselinde kalp ve etiket formayı örtmesin */
-  .model-card--kit .model-card__badges {
-    display: none;
-  }
-
-  .model-card--kit .favorite-button {
-    top: 0;
-    right: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-color: transparent;
-    background: radial-gradient(circle, rgb(8 10 14 / 70%) 0 0.95rem, transparent 1rem);
-    box-shadow: none;
-    font-size: 1rem;
-    backdrop-filter: none;
-  }
-
-  .model-card--kit .favorite-button[aria-pressed="true"] {
-    background: radial-gradient(circle, var(--volt) 0 0.95rem, transparent 1rem);
-  }
-
   .model-card__body {
     padding: 0.6rem 0.6rem 0.75rem;
   }
@@ -3207,7 +3233,7 @@ body .mobile-cta.mobile-cta--pair {
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--surface-2);
-  aspect-ratio: 4 / 5;
+  align-self: start;
 }
 
 .sales-hero__shot:nth-child(even) {
@@ -3215,9 +3241,9 @@ body .mobile-cta.mobile-cta--pair {
 }
 
 .sales-hero__shot img {
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
   transition: transform 0.35s ease;
 }
 
