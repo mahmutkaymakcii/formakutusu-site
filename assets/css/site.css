@@ -4875,3 +4875,13 @@ body.nav-open .support-line, body.has-consent-banner .support-line { display: no
   .support-line span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media print { .support-line { display: none !important; } }
+
+/* Tek üst sayfası: tek üst ve set karşılaştırması */
+.sales-compare { padding: clamp(2rem, 5vw, 4rem) 0; }
+.sales-compare .button { margin-top: 1.25rem; }
+.sales-compare__table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sales-compare__table th, .sales-compare__table td { padding: .9rem .6rem; border-bottom: 1px solid var(--line); text-align: right; }
+.sales-compare__table th:first-child { text-align: left; }
+.sales-compare__table thead th { color: var(--muted-strong); font-size: .85rem; }
+.sales-compare__table td { font-weight: 800; }
+.home-minimum .check-list a { color: var(--gold-bright); text-decoration: underline; }
