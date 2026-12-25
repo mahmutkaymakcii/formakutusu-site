@@ -307,7 +307,7 @@ function pageShell({
   <link rel="preload" href="/assets/fonts/unbounded-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${assetUrl("assets/css/site.css")}">
-  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261226c">${styles.map((href) => `
+  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261226d">${styles.map((href) => `
   <link rel="stylesheet" href="${href}">`).join("")}
   ${schemaTags(schemas)}
   <script src="${assetUrl("assets/js/site.js")}" defer></script>${scripts.map((src) => `
@@ -1860,7 +1860,22 @@ const guideCards = [
     title: "Forma Sipariş Takvimi",
     copy: "Turnuva ve sezon başına yetişmesi için siparişi hedef tarihten geriye doğru planla.",
   },
+  {
+    path: "/rehber/en-az-kac-adet-forma/",
+    title: "En Az Kaç Adet Forma Yaptırılır?",
+    copy: "Set, tek üst, tek şort ve karışık siparişte en az adetleri örneklerle gör.",
+  },
+  {
+    path: "/rehber/5-kisilik-hali-saha-takimi/",
+    title: "5 Kişilik Halı Saha Takımı İçin Forma",
+    copy: "Beş kişilik kadroda kaç set alınır, yedek gerekir mi, toplam ne tutar?",
+  },
 ];
+
+// Rehber tablosu: ilk satır başlık, ilk sütun satır başlığı
+function guideTable([head, ...rows]) {
+  return `<table class="guide-table"><thead><tr>${head.map((cell) => `<th scope="col">${cell}</th>`).join("")}</tr></thead><tbody>${rows.map(([first, ...cells]) => `<tr><th scope="row">${first}</th>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
 
 writePage("/rehber/", {
   title: "Forma Yaptırma Rehberi ve Bilgi Merkezi",
@@ -1879,6 +1894,7 @@ writePage("/rehber/", {
     ${finalCta()}`,
 });
 
+// answer: girişin altındaki kısa cevap. Bölümün üçüncü öğesi hazır HTML'dir (tablo, bağlantı).
 const guideArticles = [
   {
     route: "/rehber/forma-yaptirma-rehberi/",
@@ -1902,6 +1918,7 @@ const guideArticles = [
       ["/modeller/", "Forma modelleri"],
       ["/teklif/", "Fiyatlar"],
       ["/beden-tablosu/", "Beden planlama"],
+      ["/rehber/en-az-kac-adet-forma/", "En az kaç adet forma yaptırılır?"],
     ],
   },
   {
@@ -1926,6 +1943,7 @@ const guideArticles = [
       ["/kaleci-formasi/", "Kaleci forması"],
       ["/forma-tasarla/", "Forma tasarla"],
       ["/rehber/takim-listesi-hazirlama/", "Takım listesi hazırlama"],
+      ["/rehber/5-kisilik-hali-saha-takimi/", "5 kişilik halı saha takımı için forma"],
     ],
   },
   {
@@ -2001,6 +2019,67 @@ const guideArticles = [
       ["/rehber/takim-listesi-hazirlama/", "Takım listesi hazırlama"],
     ],
   },
+  {
+    route: "/rehber/en-az-kac-adet-forma/",
+    title: "Forma Yaptırmak İçin En Az Kaç Adet Gerekir?",
+    description: "Forma + şort setinde en az 5, tek üst formada en az 7 adet gerekir. Voleybol, karışık sipariş, çorap ve kaleci forması için adet kurallarını örneklerle gör.",
+    heading: "Forma yaptırmak için en az kaç adet gerekir?",
+    intro: "En az adet, ne sipariş ettiğine göre değişir. Aşağıda Forma Kutusu’nun kuralları ve kadrona göre ne yapabileceğin var.",
+    answer: `Futbol ve basketbolda forma + şort seti en az ${COMMERCE.minSet}, tek üst forma en az ${COMMERCE.minSingle} adet. Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet.`,
+    sections: [
+      ["Ürüne göre en az adet", "Çorap tek başına satılmaz. Forma veya set siparişine istediğin sayıda eklenir.", guideTable([
+        ["Ürün", "Futbol, basketbol", "Voleybol"],
+        ["Tek üst forma", `${COMMERCE.minSingle} adet`, `${COMMERCE.minVolleyball} adet`],
+        ["Forma + şort", `${COMMERCE.minSet} adet`, `${COMMERCE.minVolleyball} adet`],
+        ["Forma + şort + çorap", `${COMMERCE.minSet} adet`, `${COMMERCE.minVolleyball} adet`],
+        ["Tek şort", `${COMMERCE.minSingle} adet`, `${COMMERCE.minVolleyball} adet`],
+      ])],
+      ["Karışık siparişte nasıl sayılır?", `Aynı branştaki farklı ürünler tek siparişte birleşir. Futbol ve basketbolda iki yoldan biri yeterli: siparişte ${COMMERCE.minSet} set olması ya da forma ve tek şortların toplamının ${COMMERCE.minSingle} adede ulaşması. Çorap bu sayıya girmez.`, guideTable([
+        ["Örnek", "Olur mu?", "Neden"],
+        ["5 forma + şort, 1 tek üst", "Olur", `${COMMERCE.minSet} set var`],
+        ["4 forma + şort, 3 tek üst", "Olur", `Toplam ${COMMERCE.minSingle} adet`],
+        ["3 forma + şort, 2 tek üst", "Olmaz", `Toplam 5 adet, ${COMMERCE.minSingle} gerekir`],
+        ["6 tek üst", "Olmaz", "1 adet daha gerekir"],
+      ])],
+      ["1 adet forma yaptırabilir miyim?", `Hayır, 1 adet üretim yapmıyoruz. En küçük sipariş ${COMMERCE.minSet} adettir.`],
+      ["5 veya 6 kişiyiz, tek üst istiyoruz", `Tek üst formada ${COMMERCE.minSingle} adet gerektiği için iki yolun var. Forma + şort setine geçersen kendi sayınla başlarsın: 5 set ${tl(5 * kitPrice)}, 6 set ${tl(6 * kitPrice)}. Şort istemiyorsan adedi ${COMMERCE.minSingle}’ye tamamlarsın: ${COMMERCE.minSingle} tek üst forma ${tl(COMMERCE.minSingle * COMMERCE.shirt)}.`, `<p><a href="/tek-ust-forma/">Tek üst forma sayfasını</a> ve <a href="/forma-sort-takimi/">forma şort takımı sayfasını</a> karşılaştırabilirsin.</p>`],
+      ["Kaleci ve çocuk bedenleri", `Kaleci forması toplam adedin içinde sayılır, uzun kol için ${tl(COMMERCE.goalkeeper)} eklenir. Çocuk ve yetişkin bedenleri de aynı siparişte birlikte sayılır.`],
+      ["Sonradan bir oyuncu gelirse", "Ek siparişte de en az adet kuralı geçerli olabilir. Takıma yeni biri katılacaksa ilk siparişe isimsiz bir iki yedek forma eklemek daha kolaydır."],
+      ["Kendi adedini hesapla", "Hesaplayıcıya ürünleri ve adetleri yaz. Eksik kalan adedi ve toplam tutarı hemen gösterir.", `<p><a class="button" href="/teklif/#pricing-calc-title">Fiyatı hesapla</a></p>`],
+    ],
+    related: [
+      ["/teklif/", "Fiyatlar"],
+      ["/forma-sort-takimi/", "Forma şort takımı"],
+      ["/tek-ust-forma/", "Tek üst forma"],
+      ["/rehber/5-kisilik-hali-saha-takimi/", "5 kişilik halı saha takımı için forma"],
+    ],
+  },
+  {
+    route: "/rehber/5-kisilik-hali-saha-takimi/",
+    title: "5 Kişilik Halı Saha Takımı İçin Forma",
+    description: "5 kişilik halı saha takımı forma + şort setiyle başlayabilir. Kaç set alınacağını, yedek ve kaleci formasını, bedenleri ve toplam bütçeyi örneklerle planla.",
+    heading: "5 kişilik halı saha takımı için forma: adet, beden ve bütçe.",
+    intro: "Kadron beş kişiyse forma yaptırmak için sayı tamamlaman gerekmez. Kaç set alacağını, bedenleri ve toplam tutarı burada planla.",
+    answer: `5 forma + şort seti ${tl(5 * kitPrice)}, çorapla birlikte ${tl(5 * fullPrice)} tutar. Tasarım, isim ve numara dahil, kargo hariçtir.`,
+    sections: [
+      ["5 kişiyle hangi ürünü seçebilirsin?", `Forma + şort ve forma + şort + çorap setleri ${COMMERCE.minSet} adetten başlar. Yalnızca üst forma istersen en az ${COMMERCE.minSingle} adet gerekir. Bu yüzden beş kişilik bir takım için set daha uygundur.`],
+      ["Bütçe: 5, 6 ve 7 set", `Kalecinin forması uzun kollu olacaksa toplama ${tl(COMMERCE.goalkeeper)} ekle. Kargo ücreti alıcıya aittir, ödeme Havale / EFT ile yapılır.`, guideTable([
+        ["Set", "Forma + şort", "Çorap dahil"],
+        ...[5, 6, 7].map((count) => [`${count} set`, tl(count * kitPrice), tl(count * fullPrice)]),
+      ])],
+      ["Yedek forma almalı mısın?", `Her hafta aynı beş kişi oynuyorsa 5 set yeterli. Kadroya sık misafir oyuncu geliyorsa isimsiz, numaralı bir iki yedek set işini kolaylaştırır. Her yedek set ${tl(kitPrice)} ekler.`],
+      ["Kaleciyi ayrı düşün", "Kaleci forması beş kişinin içinde sayılır, ayrıca adet eklemen gerekmez. Rengi takımdan farklı olsun istiyorsan bunu sipariş notuna yaz."],
+      ["Bedenleri nasıl toplarsın?", "Her oyuncudan rahat ettiği bir spor tişörtünün bedenini iste. İki beden arasında kalan için büyük olan genellikle daha rahattır. Yedek setlerde takımın en çok giydiği bedeni seç. Çocuk ve yetişkin bedenleri aynı siparişte olabilir."],
+      ["İsim ve numara", "Beş kişilik takımda numaraları baştan paylaştır, aynı numara iki kişiye gitmesin. Formada ad mı, soyad mı, lakap mı yazacağına da birlikte karar verin."],
+      ["Siparişi nasıl verirsin?", "Modelini seç, beş kişilik listeyi yaz, tasarımı onayla. Onay vermeden üretime geçilmez. Üretim onaydan sonra 5–7 iş günü sürer, kargo süresi buna eklenir.", `<p class="button-row"><a class="button" href="/forma-tasarla/?from=price&sport=futbol&takim=5">5 setle tasarlamaya başla</a><a class="button button--ghost" href="/hali-saha-formasi/">Halı saha forması modelleri</a></p>`],
+    ],
+    related: [
+      ["/hali-saha-formasi/", "Halı saha forması yaptırma"],
+      ["/forma-sort-takimi/", "Forma şort takımı"],
+      ["/kaleci-formasi/", "Kaleci forması"],
+      ["/rehber/en-az-kac-adet-forma/", "En az kaç adet forma yaptırılır?"],
+    ],
+  },
 ];
 
 for (const article of guideArticles) {
@@ -2026,7 +2105,7 @@ for (const article of guideArticles) {
     ],
     body: `
       ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Rehber", path: "/rehber/" }, { name: article.heading, path: article.route }])}
-      <article class="article"><header class="article__header container"><p class="eyebrow">Forma Kutusu Rehber</p><h1>${escapeHtml(article.heading)}</h1><p class="lead">${escapeHtml(article.intro)}</p></header><div class="container article__body">${article.sections.map(([title, copy]) => `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p></section>`).join("")}${article.related ? `<nav class="article__related" aria-label="İlgili sayfalar"><h2>İlgili sayfalar</h2><ul>${article.related.map(([href, label]) => `<li><a href="${href}">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>` : ""}<aside class="download-card"><h2>Takım listesi şablonunu indir</h2><p>Oyuncu adı, forma numarası, beden, kaleci bilgisi ve not sütunları hazır.</p><a class="button" href="/assets/templates/takim-listesi.csv" download>CSV Şablonunu İndir</a></aside></div></article>
+      <article class="article"><header class="article__header container"><p class="eyebrow">Forma Kutusu Rehber</p><h1>${escapeHtml(article.heading)}</h1><p class="lead">${escapeHtml(article.intro)}</p>${article.answer ? `<p class="article__answer"><strong>Kısa cevap</strong>${escapeHtml(article.answer)}</p>` : ""}</header><div class="container article__body">${article.sections.map(([title, copy, extra = ""]) => `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p>${extra}</section>`).join("")}${article.related ? `<nav class="article__related" aria-label="İlgili sayfalar"><h2>İlgili sayfalar</h2><ul>${article.related.map(([href, label]) => `<li><a href="${href}">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>` : ""}<aside class="download-card"><h2>Takım listesi şablonunu indir</h2><p>Oyuncu adı, forma numarası, beden, kaleci bilgisi ve not sütunları hazır.</p><a class="button" href="/assets/templates/takim-listesi.csv" download>CSV Şablonunu İndir</a></aside></div></article>
       ${finalCta()}`,
   });
 }
