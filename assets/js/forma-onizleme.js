@@ -465,7 +465,8 @@
     if (outline) {
       const [red, green, blue] = color.match(/\w\w/g).map((part) => parseInt(part, 16));
       g.strokeStyle = red * 0.3 + green * 0.59 + blue * 0.11 > 110 ? "#111111" : "#ffffff";
-      g.lineWidth = Math.max(6, box.h * 0.12); g.lineJoin = "round";
+      g.lineWidth = Math.max(6, box.h * 0.025); // çizginin yarısı harfin altında kalır; katalog görsellerindeki ince kenar
+      g.lineJoin = "round";
       g.strokeText(text, x, y);
     }
     g.fillText(text, x, y);

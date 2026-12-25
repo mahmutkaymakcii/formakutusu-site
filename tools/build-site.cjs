@@ -307,7 +307,7 @@ function pageShell({
   <link rel="preload" href="/assets/fonts/unbounded-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${assetUrl("assets/css/site.css")}">
-  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261225b">${styles.map((href) => `
+  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261226c">${styles.map((href) => `
   <link rel="stylesheet" href="${href}">`).join("")}
   ${schemaTags(schemas)}
   <script src="${assetUrl("assets/js/site.js")}" defer></script>${scripts.map((src) => `
@@ -504,7 +504,7 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
     .map((model, index) => {
       const image = modelImageAttributes(model, SALES_HERO_SIZES);
       const loading = index === 0 ? 'loading="eager" fetchpriority="high"' : index < 2 ? 'loading="eager"' : 'loading="lazy"';
-      return `<a class="sales-hero__shot" href="${modelUrl(model)}" aria-label="${model.id} modelini incele"><img src="${model.image}"${image.responsive} alt="${escapeHtml(model.alt)}" width="${image.width}" height="${image.height}" ${loading}><span>${model.id}</span></a>`;
+      return `<a class="sales-hero__shot${model.collar ? " sales-hero__shot--kit" : ""}" href="${modelUrl(model)}" aria-label="${model.id} modelini incele"><img src="${model.image}"${image.responsive} alt="${escapeHtml(model.alt)}" width="${image.width}" height="${image.height}" ${loading}><span>${model.id}</span></a>`;
     })
     .join("");
   return `
@@ -1024,7 +1024,7 @@ for (const model of models) {
       ])}
       <section class="product-detail">
         <div class="container product-detail__grid">
-          <div class="product-detail__gallery" data-product-gallery data-product-mode="full">
+          <div class="product-detail__gallery${model.collar ? " product-detail__gallery--kit" : ""}" data-product-gallery data-product-mode="full">
             <div class="product-detail__thumbs" role="group" aria-label="Ürün görseli görünümü">
               <button class="is-active" type="button" data-product-view="full" aria-pressed="true" aria-label="${model.id} tam ürün görünümünü göster">
                 <span class="product-detail__thumb-frame"><img src="${model.image}" alt="" width="${image.width}" height="${image.height}" loading="lazy"></span>
