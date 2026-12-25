@@ -926,12 +926,10 @@ function designTool() {
                 <div class="ft-switch" role="group" aria-label="Oyuncu listesi"><button type="button" data-roster="later" aria-pressed="true">Sonra gönderirim</button><button type="button" data-roster="now" aria-pressed="false">Şimdi yazayım</button></div>
                 <p class="ft-hint" id="ft-roster-later">Siparişini şimdi gönder, listeyi WhatsApp'tan yaz. Liste gelmeden üretime geçilmez.</p>
                 <div id="ft-roster-box" hidden>
-                  <label class="ft-label" for="ft-roster">Her satıra bir oyuncu yaz. Sıra önemli değil.</label>
-                  <textarea id="ft-roster" rows="6" spellcheck="false" autocomplete="off" placeholder="10 Mehmet L&#10;7 Can M&#10;1 Emre XL kaleci"></textarea>
-                  <p class="ft-hint" id="ft-roster-mixed" hidden>Yalnızca üst forma alacak oyuncunun satırına “şortsuz” yaz.</p>
+                  <div class="ft-players" id="ft-players"></div>
+                  <div class="ft-players__foot"><button type="button" class="ft-link" id="ft-add-player">+ Oyuncu ekle</button><a class="ft-link" href="/beden-tablosu/" target="_blank" rel="noopener">Beden tablosu</a></div>
                   <p class="ft-roster-status" id="ft-roster-status" role="status"></p>
-                  <ul class="ft-roster" id="ft-roster-list"></ul>
-                  <a class="ft-link" href="/beden-tablosu/" target="_blank" rel="noopener">Beden tablosu</a>
+                  <p class="ft-hint">Boş bıraktıklarını sonra WhatsApp'tan tamamlayabilirsin. Hazır listen varsa ilk isim alanına yapıştır, satırlara dağılır.</p>
                 </div>
                 <label class="ft-label" for="ft-note">Sipariş notu <small>(isteğe bağlı)</small></label>
                 <textarea id="ft-note" rows="2" maxlength="500" placeholder="Teslim tarihi, özel istek…"></textarea>

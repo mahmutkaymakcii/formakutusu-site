@@ -132,9 +132,34 @@ label.ft-upload { cursor: pointer; }
 .ft-label { display: block; margin: 1rem 0 .4rem; font-weight: 700; }
 .ft textarea { width: 100%; min-height: 0; padding: .75rem .875rem; border: 0; border-radius: .875rem; background: var(--ft-raise); color: inherit; font: 500 1rem/1.5 Manrope, sans-serif; resize: vertical; }
 .ft-roster-status { margin: .5rem 0; font-weight: 700; }
-.ft-roster { margin: 0; padding: 0; list-style: none; }
-.ft-roster li { display: grid; grid-template-columns: 2.75rem 1fr auto; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid #ffffff14; }
-.ft-roster em { color: #ffd27a; font-style: normal; }
+/* Oyuncu satırları: isim, numara, beden, kaleci/libero, sil */
+.ft-players { margin-top: 1rem; }
+.ft-player, .ft-players__head { display: grid; grid-template-columns: minmax(0, 1fr) 3.25rem 4.25rem 2.75rem 2rem; gap: .375rem; align-items: center; }
+.ft-players--no-keeper .ft-player, .ft-players--no-keeper .ft-players__head { grid-template-columns: minmax(0, 1fr) 3.25rem 4.25rem 2rem; }
+.ft-players__head { padding-bottom: .375rem; color: var(--ft-soft); font-size: .8125rem; font-weight: 700; }
+.ft-players__head span:not(:first-child) { text-align: center; }
+.ft-player { padding-bottom: .5rem; }
+.ft .ft-player > input, .ft .ft-player select { width: 100%; height: 2.875rem; min-height: 0; padding: 0 .75rem; border: 1px solid transparent; border-radius: .75rem; background: var(--ft-raise); color: inherit; font: 700 1rem/1.2 Manrope, sans-serif; appearance: none; }
+.ft .ft-player > input::placeholder { color: #8592a6; font-weight: 500; }
+.ft .ft-player [data-player=name] { text-transform: uppercase; }
+.ft .ft-player [data-player=name]::placeholder { text-transform: none; }
+.ft .ft-player [data-player=number], .ft .ft-player select { padding: 0 .25rem; text-align: center; text-align-last: center; }
+.ft .ft-player select.is-missing { border-color: #ffd27a; color: #ffd27a; }
+.ft-keeper { position: relative; display: grid; place-items: center; height: 2.875rem; cursor: pointer; }
+.ft .ft-keeper input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.ft-keeper i { display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid #5b6980; border-radius: .6rem; color: #0a0e15; font: 800 1.125rem/1 Manrope, sans-serif; }
+.ft-keeper input:checked + i { border-color: var(--ft-neon); background: var(--ft-neon); }
+.ft-keeper input:checked + i::before { content: "✓"; }
+.ft-keeper input:focus-visible + i { outline: 2px solid var(--ft-neon); outline-offset: 2px; }
+.ft .ft-player__remove { height: 2.875rem; color: var(--ft-soft); font-size: 1.25rem; }
+.ft .ft-player .ft-chip { grid-column: 1 / -1; justify-self: start; height: 2.25rem; font-size: .8125rem; }
+.ft-players__foot { display: flex; justify-content: space-between; }
+@media (max-width: 22.4rem) {
+  .ft-player, .ft-players__head { grid-template-columns: minmax(0, 1fr) 2.875rem 3.5rem 2.5rem 1.5rem; gap: .25rem; }
+  .ft-players--no-keeper .ft-player, .ft-players--no-keeper .ft-players__head { grid-template-columns: minmax(0, 1fr) 2.875rem 3.5rem 1.5rem; }
+  .ft .ft-player > input { padding: 0 .5rem; }
+  .ft-order .ft-bar .ft-button { padding: 0 1rem; font-size: .9375rem; }
+}
 .ft-result { padding-top: .5rem; }
 .ft-result .ft-button { margin: .75rem 0; }
 .ft-result ul { margin: 0; padding: 0; list-style: none; }

@@ -11,7 +11,7 @@
   const SIZES = ["116", "128", "140", "152", "164", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
   const SIZE_ALIASES = { SMALL: "S", MEDIUM: "M", LARGE: "L", XLARGE: "XL", XXL: "2XL", XXXL: "3XL", XXXXL: "4XL" };
 
-  // Serbest oyuncu listesi: her satır bir oyuncu, "10 Mehmet L" ya da "Mehmet; 10; L" gibi; sıra önemsiz.
+  // Oyuncu satırlarına yapıştırılan hazır liste: her satır bir oyuncu, "10 Mehmet L" ya da "Mehmet; 10; L" gibi; sıra önemsiz.
   // Çocuk bedenleri de sayıdır (116–164): tek sayı bedense beden sayılır; iki sayının ikisi de beden
   // olabiliyorsa ilki numara kabul edilir ve satır "unclear" işaretlenir ki müşteri kontrol etsin.
   function parsePlayers(text, max = 60) {
@@ -90,7 +90,7 @@
   });
   let design = newDesign(), applied = null, tool = "desen", colorTarget = "main", logoEdit = "";
   const history_ = [];
-  const order = { counts: { single: 0, kit: 0, full: 0, shorts: 0, socks: 0, keepers: 0 }, mixed: false, roster: false, keeperColor: KEEPER_COLORS[0][0] };
+  const order = { counts: { single: 0, kit: 0, full: 0, shorts: 0, socks: 0, keepers: 0 }, mixed: false, roster: false, players: [], keeperColor: KEEPER_COLORS[0][0] };
 
   // Yarım kalan tasarım bu cihazda saklanır; dosyalar, oyuncu listesi ve adetler saklanmaz
   const DRAFT = "forma-kutusu-tasarim-v1";
@@ -406,7 +406,11 @@
   const shirtCount = () => counts.single + counts.kit + counts.full;
   const issue = () => FK.orderIssue(currentOrder()) || (currentOrder().keepers > shirtCount() ? "Kaleci sayısı forma sayısından fazla olamaz." : "");
   const quote = () => { const o = currentOrder(); return FK.quoteOrder({ ...o, keepers: Math.min(o.keepers, shirtCount()) }); };
-  const players = () => (order.roster ? parsePlayers($("roster").value, COMMERCE.maxQty) : []);
+  const hasKeeper = () => design.sport !== "basketbol";
+  const filled = (p) => Boolean(p.name.trim() || p.number || p.size || p.keeper);
+  // Boş satırlar sipariş mesajına girmez
+  const players = () => (order.roster ? order.players.filter(filled).map((p) => ({ ...p, name: upper(p.name.trim().replace(/\s+/g, " ")), keeper: p.keeper && hasKeeper(), noShorts: p.noShorts && mixedShorts() })) : []);
+  const mixedShorts = () => counts.single > 0 && counts.kit + counts.full > 0;
   const limit = (key) => (key === "socks" ? COMMERCE.maxSocks : COMMERCE.maxQty);
   const setCount = (key, value) => { counts[key] = Math.max(0, Math.min(limit(key), Math.floor(Number(value) || 0))); };
 
@@ -433,21 +437,108 @@
     form.querySelectorAll("[data-roster]").forEach((button) => button.setAttribute("aria-pressed", String((button.dataset.roster === "now") === order.roster)));
     $("roster-box").hidden = !order.roster;
     $("roster-later").hidden = order.roster;
+    if (order.roster) drawPlayers();
 
-    const list = players(), difference = list.length - shirtCount(), noSize = list.filter((p) => !p.size).length, twice = repeatedNumbers(list);
-    $("roster-list").innerHTML = list.map((p) => `<li><b>${escape(p.number || "–")}</b><span>${escape(p.name || "İsimsiz")}${p.keeper ? ` (${keeperName().toLocaleLowerCase("tr-TR")})` : ""}${p.noShorts ? " (şortsuz)" : ""}</span>${p.size && !p.unclear ? `<span>${p.size}</span>` : `<em>${p.size ? `beden ${p.size} mi?` : "beden yok"}</em>`}</li>`).join("");
+    const list = players(), rows = order.players.length, target = playerCount(), noSize = list.filter((p) => !p.size).length, twice = repeatedNumbers(list);
+    const keepers = list.filter((p) => p.keeper).length;
     $("roster-status").replaceChildren(...[
-      list.length && `${list.length} oyuncu${noSize ? `, ${noSize} beden eksik` : ""}. `,
+      list.length && `${list.length > target ? `${list.length} oyuncu yazıldı, adet ${target}` : `${target} oyuncudan ${list.length} tanesi yazıldı`}${noSize ? `, ${noSize} beden eksik` : ""}. `,
       twice.length && `${twice.join(", ")} numara birden fazla oyuncuda. `,
-      list.length && difference && Object.assign(document.createElement("button"), { type: "button", className: "ft-link", textContent: `Forma adedini ${list.length} yap`, onclick: matchCount }),
+      keepers > 0 && o.keepers !== keepers && design.sport === "futbol" && `${o.keepers} kaleci seçtin, listede ${keepers} kaleci işaretli. `,
+      rows > target && Object.assign(document.createElement("button"), { type: "button", className: "ft-link", textContent: `Adedi ${rows} yap`, onclick: () => { setPlayerCount(rows); drawOrder(); } }),
     ].filter(Boolean));
-    $("roster-mixed").hidden = !(counts.single && counts.kit + counts.full);
   }
-  function matchCount() {
-    const main = PRODUCTS[design.product][0];
-    setCount(main, counts[main] + players().length - shirtCount());
+
+  // Oyuncu satırları: adet kadar satır açılır. Adet azalınca yalnızca boş satırlar kapanır, yazılanlar kalır.
+  const newPlayer = () => ({ name: "", number: "", size: "", keeper: false, noShorts: false, unclear: false });
+  const playerCount = () => shirtCount() || counts.shorts;
+  function setPlayerCount(total) {
+    const main = PRODUCTS[design.product][0], change = total - playerCount();
+    const key = shirtCount() ? [main, "single", "kit", "full"].find((k) => counts[k] + change >= 0 && counts[k]) || main : counts.shorts ? "shorts" : main;
+    setCount(key, counts[key] + change);
+  }
+  let playersDrawn = "";
+  function drawPlayers(force = false) {
+    const list = order.players, target = playerCount();
+    while (list.length < target) list.push(newPlayer());
+    for (let i = list.length - 1; i >= 0 && list.length > target; i--) if (!filled(list[i])) list.splice(i, 1);
+    // Yazarken satırlar yeniden kurulmaz; yoksa klavye kapanır
+    const shape = [list.length, design.sport, mixedShorts()].join();
+    if (shape === playersDrawn && !force) return;
+    playersDrawn = shape;
+    const keeper = hasKeeper() && keeperName();
+    const sizes = (from, to) => SIZES.slice(from, to).map((size) => `<option>${size}</option>`).join("");
+    const options = `<option value="">Seç</option><optgroup label="Yetişkin">${sizes(5)}</optgroup><optgroup label="Çocuk">${sizes(0, 5)}</optgroup>`;
+    $("players").classList.toggle("ft-players--no-keeper", !keeper);
+    $("players").innerHTML = list.length ? `<div class="ft-players__head" aria-hidden="true"><span>İsim</span><span>No</span><span>Beden</span>${keeper ? `<span>${keeper}</span>` : ""}</div>${list.map((_, i) => {
+      const who = `${i + 1}. oyuncu`;
+      return `<div class="ft-player" data-row="${i}" role="group" aria-label="${who}"><input type="text" data-player="name" maxlength="40" placeholder="${who}" aria-label="${who}: isim" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next"><input type="text" inputmode="numeric" data-player="number" maxlength="3" placeholder="–" aria-label="${who}: numara" autocomplete="off" enterkeyhint="next"><select data-player="size" aria-label="${who}: beden">${options}</select>${keeper ? `<label class="ft-keeper"><input type="checkbox" data-player="keeper" aria-label="${who}: ${keeper.toLocaleLowerCase("tr-TR")}"><i></i></label>` : ""}<button type="button" class="ft-player__remove" data-remove-player="${i}" aria-label="${who}: satırı sil">×</button>${mixedShorts() ? `<button type="button" class="ft-chip" data-toggle data-no-shorts="${i}" aria-label="${who}: yalnızca üst forma">Şortsuz</button>` : ""}</div>`;
+    }).join("")}` : '<p class="ft-hint">Önce yukarıdan adet gir.</p>';
+    list.forEach((player, i) => {
+      const row = $("players").querySelector(`[data-row="${i}"]`);
+      for (const input of row.querySelectorAll("[data-player]")) {
+        if (input.type === "checkbox") input.checked = player.keeper;
+        else input.value = player[input.dataset.player];
+      }
+      markPlayer(row, player);
+    });
+  }
+  function markPlayer(row, player) {
+    row.querySelector("select").classList.toggle("is-missing", filled(player) && (!player.size || player.unclear));
+    row.querySelector("[data-no-shorts]")?.setAttribute("aria-pressed", String(player.noShorts));
+  }
+  // Listede işaretlenen kaleci sayısı fiyata da yansır
+  const countKeepers = () => { if (design.sport === "futbol") counts.keepers = players().filter((p) => p.keeper).length; };
+  $("players").addEventListener("input", (event) => {
+    const input = event.target, key = input.dataset.player, row = input.closest("[data-row]");
+    if (!key) return;
+    const i = Number(row.dataset.row), value = key === "keeper" ? input.checked : key === "number" ? input.value.replace(/\D/g, "") : input.value;
+    if (key === "number" && input.value !== value) input.value = value;
+    order.players[i] = { ...order.players[i], [key]: value, ...(key === "size" && { unclear: false }) };
+    markPlayer(row, order.players[i]);
+    if (key === "keeper") countKeepers();
+    drawOrder(key !== "keeper");
+  });
+  $("players").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.matches("input[type=text]")) return;
+    event.preventDefault();
+    const inputs = [...$("players").querySelectorAll("input[type=text]")], next = inputs[inputs.indexOf(event.target) + 1];
+    if (next) next.focus(); else event.target.blur();
+  });
+  // Hazır liste (WhatsApp, Excel) bir satıra yapıştırılınca o satırdan başlayarak dağıtılır
+  $("players").addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text") || "", row = event.target.closest("[data-row]");
+    if (!row || !/\n/.test(text.trim())) return;
+    event.preventDefault();
+    parsePlayers(text, COMMERCE.maxQty - Number(row.dataset.row)).forEach((player, i) => { order.players[Number(row.dataset.row) + i] = player; });
+    countKeepers();
+    drawPlayers(true);
     drawOrder();
-  }
+  });
+  $("players").addEventListener("click", (event) => {
+    const { removePlayer, noShorts } = event.target.closest("button")?.dataset || {};
+    if (noShorts !== undefined) {
+      const i = Number(noShorts), player = { ...order.players[i], noShorts: !order.players[i].noShorts };
+      order.players[i] = player;
+      markPlayer(event.target.closest("[data-row]"), player);
+    } else if (removePlayer !== undefined) {
+      const hadKeeper = order.players[removePlayer].keeper, before = { ...counts }, fine = !issue();
+      order.players.splice(Number(removePlayer), 1);
+      if (order.players.length < playerCount()) setPlayerCount(order.players.length);
+      if (hadKeeper) countKeepers();
+      // En az adedin altına inilecekse adet korunur, silinen satırın yerine boş satır gelir
+      if (fine && issue()) Object.assign(counts, before, hadKeeper && { keepers: counts.keepers });
+      drawPlayers(true);
+      drawOrder();
+    }
+  });
+  $("add-player").addEventListener("click", () => {
+    if (order.players.length >= COMMERCE.maxQty) return;
+    order.players.push(newPlayer());
+    setPlayerCount(order.players.length);
+    drawOrder();
+    $("players").querySelector(".ft-player:last-child input")?.focus();
+  });
 
   const modelName = () => {
     if (design.kind === "upload") return "Kendi desenim";
@@ -503,16 +594,11 @@
     if (event.target === $("order") && !sending) { back(); return; } // bilgisayarda pencerenin dışı
     const { count, by, roster } = event.target.closest("button")?.dataset || {};
     if (count) { setCount(count, counts[count] + Number(by)); drawOrder(); $("counts").querySelector(`[data-count="${count}"][data-by="${by}"]`)?.focus({ preventScroll: true }); }
-    else if (roster) { order.roster = roster === "now"; drawOrder(); if (order.roster) $("roster").focus(); }
+    else if (roster) { order.roster = roster === "now"; drawOrder(); }
     else if (event.target.closest("[data-mixed]")) { order.mixed = true; drawOrder(); }
   });
   $("counts").addEventListener("input", (event) => { const key = event.target.dataset.countInput; if (key) { setCount(key, event.target.value); drawOrder(true); } });
   $("counts").addEventListener("change", () => drawOrder());
-  $("roster").addEventListener("input", () => {
-    const keepers = players().filter((p) => p.keeper).length;
-    if (keepers && design.sport === "futbol") counts.keepers = keepers;
-    drawOrder();
-  });
 
   // Görseli kaydet: telefonda paylaşım menüsü açılır, desteklenmiyorsa görsel indirilir
   $("save-image").addEventListener("click", async () => {
@@ -584,7 +670,7 @@
         const extras = [p.keeper && keeperName(), p.noShorts && "Şortsuz", p.unclear && "beden kontrol edilecek"].filter(Boolean).join(", ");
         return `${i + 1}. ${p.number || "-"} - ${p.name || "-"} - ${p.size || "beden yok"}${extras ? ` (${extras})` : ""}`;
       }));
-      if (list.length !== q.shirts) lines.push(`Not: ${q.shirts} forma için ${list.length} oyuncu yazıldı.`);
+      if (list.length !== playerCount()) lines.push(`Not: ${playerCount()} ${q.shirts ? "forma" : "şort"} için ${list.length} oyuncu yazıldı${list.length < playerCount() ? ", kalanını buradan göndereceğim" : ""}.`);
     } else lines.push("", "İsim, numara ve beden listesini buradan göndereceğim.");
     return lines.join("\n");
   }
