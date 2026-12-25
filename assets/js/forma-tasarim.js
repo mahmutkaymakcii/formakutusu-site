@@ -1,0 +1,685 @@
+/*
+  Forma Kutusu – forma tasarla aracı
+  Tek ekran: forma hep görünür, araçlar (Desen, Renk, Yaka, Logo, Yazı, Şort) altındaki sekmelerdedir.
+  Seçimler "design" nesnesinde durur; apply() bunları formun gizli alanlarına yazar, önizleme
+  (forma-onizleme.js ve forma-3d.js) aynı alanları okur. Hiçbir tasarım seçimi zorunlu değildir.
+  Sipariş ekranı adetleri ve isteğe bağlı oyuncu listesini alır; fiyat ve adet kuralları site.js'tedir.
+*/
+(() => {
+  "use strict";
+
+  const SIZES = ["116", "128", "140", "152", "164", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
+  const SIZE_ALIASES = { SMALL: "S", MEDIUM: "M", LARGE: "L", XLARGE: "XL", XXL: "2XL", XXXL: "3XL", XXXXL: "4XL" };
+
+  // Serbest oyuncu listesi: her satır bir oyuncu, "10 Mehmet L" ya da "Mehmet; 10; L" gibi; sıra önemsiz.
+  // Çocuk bedenleri de sayıdır (116–164): tek sayı bedense beden sayılır; iki sayının ikisi de beden
+  // olabiliyorsa ilki numara kabul edilir ve satır "unclear" işaretlenir ki müşteri kontrol etsin.
+  function parsePlayers(text, max = 60) {
+    return String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, max).map((line) => {
+      const player = { name: "", number: "", size: "", keeper: false, noShorts: false, unclear: false };
+      const words = [], numbers = [];
+      for (const raw of line.split(/[\s;,]+/)) {
+        const token = raw.toLocaleUpperCase("tr-TR");
+        const size = SIZE_ALIASES[raw.toUpperCase()] || token;
+        if (!token || token === "-" || token === "–") continue;
+        if (/^(KALEC[İI]|L[İI]BERO)$/.test(token)) player.keeper = true;
+        else if (token === "ŞORTSUZ") player.noShorts = true;
+        else if (/^\d{1,3}$/.test(token)) numbers.push(token);
+        else if (!player.size && SIZES.includes(size)) player.size = size;
+        else words.push(token);
+      }
+      if (!player.size) {
+        const sizes = numbers.filter((n) => SIZES.includes(n));
+        if (sizes.length) {
+          player.size = sizes.at(-1);
+          player.unclear = sizes.length > 1;
+          numbers.splice(numbers.lastIndexOf(player.size), 1);
+        }
+      }
+      player.number = numbers.shift() || "";
+      player.name = [...words, ...numbers].join(" ");
+      return player;
+    });
+  }
+  const repeatedNumbers = (players) => {
+    const seen = new Map();
+    players.forEach(({ number }) => { if (number) seen.set(Number(number), (seen.get(Number(number)) || 0) + 1); });
+    return [...seen].filter(([, count]) => count > 1).map(([number]) => number);
+  };
+
+  if (typeof document === "undefined") { module.exports = { parsePlayers, repeatedNumbers }; return; }
+
+  const form = document.querySelector("[data-order-form]");
+  const FM = window.FormaModeller, FK = window.FormaKutusu;
+  if (!form || !FM || !FK) return;
+
+  const $ = (id) => document.getElementById(`ft-${id}`);
+  const field = (name) => form.elements[name];
+  const stage = form.querySelector("[data-preview-stage]"), canvas = stage.querySelector("canvas");
+  const { COMMERCE, formatTL } = FK;
+  const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const upper = (text) => text.toLocaleUpperCase("tr-TR");
+  const pressed = (on) => `aria-pressed="${Boolean(on)}"`;
+
+  // ---------------------------------------------------------------------------
+  // Seçenekler
+  // ---------------------------------------------------------------------------
+  const SPORTS = { futbol: "Futbol", basketbol: "Basketbol", voleybol: "Voleybol" };
+  const KIT = COMMERCE.shirt + COMMERCE.shorts;
+  // Sipariş grupları her yerde aynı sırayla: tek üst, forma + şort, çoraplı set, tek şort, ek çorap
+  const GROUPS = { single: ["Tek üst forma", COMMERCE.shirt], kit: ["Forma + şort", KIT], full: ["Forma + şort + çorap", KIT + COMMERCE.socks], shorts: ["Tek şort", COMMERCE.shorts], socks: ["Ek çorap", COMMERCE.socks] };
+  const PRODUCTS = { ust: ["single", "Tek üst"], takim: ["kit", "+ Şort"], komple: ["full", "+ Şort + çorap"] };
+  const SHORTS_COLORS = [["", "Formayla uyumlu"], ["#111111", "Siyah"], ["#ffffff", "Beyaz"], ["#14254f", "Lacivert"], ["#c8102e", "Kırmızı"]];
+  const SOCK_COLORS = [["siyah", "Siyah", "#111111"], ["beyaz", "Beyaz", "#ffffff"], ["mavi", "Mavi", "#1f4fbf"], ["kirmizi", "Kırmızı", "#c8102e"], ["yesil", "Yeşil", "#1f8a4c"]];
+  const TEXT_COLORS = [["#ffffff", "Beyaz"], ["#111111", "Siyah"], ["#d4af37", "Gold"], ["#c8102e", "Kırmızı"], ["#14254f", "Lacivert"], ["#ffd400", "Sarı"]];
+  const KEEPER_COLORS = [["#1f8a4c", "Yeşil"], ["#111111", "Siyah"], ["#5b2a86", "Mor"], ["#ff7a00", "Turuncu"], ["#ffd400", "Sarı"], ["#00a6a6", "Turkuaz"], ["#c8102e", "Kırmızı"], ["#ff4f9a", "Pembe"]];
+  const COLLARS = ["Sıfır yaka", "V yaka", "Polo yaka"];
+  const LOGOS = [["logo-left", "Sol göğüs logosu"], ["logo-right", "Sağ göğüs logosu"], ["sponsor", "Forma önü reklam"]];
+  const colorName = (list, value) => list.find(([v]) => v === value)?.[1] || "";
+
+  // Hazır desen kodları branşa göre (FK-B basketbol, FK-V voleybol, diğerleri futbol)
+  const patterns = { futbol: [], basketbol: [], voleybol: [] };
+  const patternSport = (code) => ({ B: "basketbol", V: "voleybol" })[code.split("-")[1][0]] || "futbol";
+  form.dataset.patterns.split(",").forEach((code) => patterns[patternSport(code)].push(code));
+  const knownPattern = (code) => patterns[patternSport(code)].includes(code);
+
+  const newDesign = () => ({
+    sport: "futbol", collar: "Sıfır yaka", kind: "color", model: "FK-R-02", pattern: patterns.futbol[0], main: "#14254f", accent: "#d4af37",
+    product: "takim", shorts: "", shortsLogo: true, shortsNumber: true, socks: "siyah",
+    text: "#ffffff", club: "", sponsor: "", flag: false, names: true, numbers: true, ref: "", files: {},
+  });
+  let design = newDesign(), applied = null, tool = "desen", colorTarget = "main";
+  const history_ = [];
+  const order = { counts: { single: 0, kit: 0, full: 0, shorts: 0, socks: 0, keepers: 0 }, mixed: false, roster: false, keeperColor: KEEPER_COLORS[0][0] };
+
+  // Yarım kalan tasarım bu cihazda saklanır; dosyalar, oyuncu listesi ve adetler saklanmaz
+  const DRAFT = "forma-kutusu-tasarim-v1";
+  const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...design, files: undefined })); } catch { /* gizli pencere */ } };
+  function loadDraft() {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(DRAFT)); } catch { return; }
+    if (!saved || typeof saved !== "object") return;
+    const base = newDesign();
+    for (const key of Object.keys(base)) if (key !== "files" && typeof saved[key] === typeof base[key]) base[key] = saved[key];
+    if (base.kind === "upload") base.kind = "color";
+    if (SPORTS[base.sport] && FM.isModel(base.model) && PRODUCTS[base.product] && patterns[base.sport].includes(base.pattern)) design = base;
+  }
+
+  let noticeTimer;
+  function notify(text) {
+    $("notice").textContent = text;
+    $("notice").hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 6000);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seçimleri forma ve önizlemeye aktar
+  // ---------------------------------------------------------------------------
+  function writeFiles(name, files) {
+    const transfer = new DataTransfer();
+    files.forEach((file) => transfer.items.add(file));
+    field(name).files = transfer.files;
+    field(name).dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  const fileList = (name, from = design) => [from.files[name] || []].flat();
+
+  function apply() {
+    const d = design, changed = (...keys) => !applied || keys.some((key) => applied[key] !== d[key]);
+    const values = {
+      sport: d.sport, collar: d.sport === "futbol" ? d.collar : "V yaka", scope: d.product, socks: d.product === "komple" ? d.socks : "yok",
+      "pattern-code": d.kind === "gallery" ? d.pattern : d.model, "main-color": d.main, "accent-color": d.accent,
+      "shorts-color": d.shorts, "text-color": d.text, "back-text": d.club, "sponsor-text": d.sponsor,
+    };
+    const checks = {
+      "logo-left-none": !d.files["logo-left"], "logo-left-alt": d.flag, "sponsor-none": !d.files.sponsor && !d.sponsor,
+      "has-name": d.names, "has-number": d.numbers, "shorts-logo": d.shortsLogo, "shorts-number": d.shortsNumber,
+    };
+    for (const [name, value] of Object.entries(values)) field(name).value = value;
+    for (const [name, on] of Object.entries(checks)) field(name).checked = on;
+    form.dataset.preview = d.kind;
+    for (const name of ["logo-left", "logo-right", "sponsor", "design"]) if (applied?.files[name] !== d.files[name] && (applied || d.files[name])) writeFiles(name, fileList(name));
+    form.dispatchEvent(new Event(changed("sport", "collar", "kind", "model", "pattern", "main", "accent") ? "design-change" : "design-detail"));
+    applied = snapshot();
+    saveDraft();
+    draw();
+  }
+  const snapshot = () => ({ ...design, files: { ...design.files } });
+  const remember = () => { history_.push(snapshot()); if (history_.length > 40) history_.shift(); };
+  function change(next) {
+    remember();
+    // Desensiz beyaz formada beyaz yazı okunmaz: kendi desenine geçerken siyaha, dönerken beyaza çevrilir
+    if (next.kind && next.kind !== design.kind && !fileList("design").length) {
+      if (next.kind === "upload" && design.text === "#ffffff") next.text = "#111111";
+      else if (design.kind === "upload" && design.text === "#111111") next.text = "#ffffff";
+    }
+    Object.assign(design, next);
+    apply();
+  }
+  // Branş değişince o branşın deseni gelir; voleybolda sipariş tek üst üzerinden yapılır
+  const sportDefaults = (sport) => ({
+    sport,
+    ...(patternSport(design.pattern) === sport ? {} : { pattern: patterns[sport][0] }),
+    ...(design.sport === sport ? {} : sport === "voleybol" ? { product: "ust" } : design.sport === "voleybol" && design.product === "ust" ? { product: "takim" } : {}),
+  });
+  function changeSport(sport) {
+    change(sportDefaults(sport));
+    if (tool === "yaka" && sport !== "futbol") openTool("desen");
+  }
+
+  const MAX_FILE = 10 * 1024 * 1024, MAX_DESIGNS = 5;
+  function acceptFiles(files) {
+    const good = files.filter((file) => {
+      if (!/\.(png|jpe?g|webp|svg|pdf)$/i.test(file.name)) notify(`${file.name}: PNG, JPG, WEBP, SVG veya PDF yükle.`);
+      else if (file.size > MAX_FILE) notify(`${file.name}: dosya 10 MB'tan küçük olmalı.`);
+      else return true;
+      return false;
+    });
+    return good;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Araç panelleri
+  // ---------------------------------------------------------------------------
+  const TOOLS = {
+    desen: ["Desen", '<path d="M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3c-1 3-7 3-8 0zM7 14h10M7 17h10"/>', "takim"],
+    renk: ["Renk", '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>', "takim"],
+    yaka: ["Yaka", '<path d="M7 4 4 6v14h16V6l-3-2-5 8z"/>', "gogus"],
+    logo: ["Logo", '<path d="M12 3 5 5.500v6c0 5 3.500 8 7 9.500 3.500-1.500 7-4.500 7-9.500v-6zM12 8v6M9 11h6"/>', "gogus"],
+    yazi: ["Yazı", '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', "arka"],
+    sort: ["Şort", '<path d="M5 4h14l2 15h-7l-2-8-2 8H3zM5 8h14"/>', "takim"],
+  };
+  const chip = (key, value, label, on, icon = "") => `<button type="button" class="ft-chip" data-set="${key}" data-value="${value}" ${pressed(on)}>${icon}${label}</button>`;
+  const toggle = (key, label) => `<button type="button" class="ft-chip" data-toggle="${key}" ${pressed(design[key])}>${label}</button>`;
+  const swatches = (list, key, value = design[key]) => list.map(([v, name, color]) => `<button type="button" class="ft-swatch" data-set="${key}" data-value="${v}" ${pressed(value === v)} aria-label="${name}" title="${name}"><i style="background:${color || v || `linear-gradient(135deg,${design.main} 50%,${design.accent} 50%)`}"></i></button>`).join("");
+  const urls = new Map();
+  const thumb = (file) => {
+    if (!file.type.startsWith("image/")) return `<b class="ft-file">${escape(file.name.split(".").pop().toUpperCase())}</b>`;
+    if (!urls.has(file)) urls.set(file, URL.createObjectURL(file));
+    return `<img src="${urls.get(file)}" alt="">`;
+  };
+  const ACCEPT = 'accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"';
+
+  const PANELS = {
+    desen() {
+      const kinds = [["color", "Renkli"], ["gallery", "Hazır desen"], ["upload", "Kendi desenim"]];
+      const cards = {
+        color: () => FM.MODELS.map((m) => `<button type="button" class="ft-card" data-set="model" data-value="${m.code}" ${pressed(m.code === design.model)} aria-label="${escape(m.name)}" title="${escape(m.name)}"><canvas width="132" height="160" data-thumb="${m.code}"></canvas></button>`).join(""),
+        gallery: () => patterns[design.sport].map((code) => `<button type="button" class="ft-card" data-set="pattern" data-value="${code}" ${pressed(code === design.pattern)} aria-label="${code}" title="${code}"><img src="/assets/onizleme/desen/${code.toLowerCase()}-k.jpg" alt="" loading="lazy" width="131" height="180"></button>`).join(""),
+        upload: () => fileList("design").map((file, i) => `<div class="ft-upload">${thumb(file)}<button type="button" class="ft-remove" data-remove="design" data-index="${i}" aria-label="${escape(file.name)} dosyasını kaldır">×</button></div>`).join("")
+          + (fileList("design").length < MAX_DESIGNS ? `<label class="ft-upload"><b>+</b><span>Desen yükle</span><input type="file" data-upload="design" multiple ${ACCEPT}></label>` : "")
+          + (fileList("design").length ? "" : '<small class="ft-hint">Desenin ya da tasarım görselin formaya giydirilir. En fazla 5 dosya, ilki formada görünür.</small>'),
+      };
+      return `<div class="ft-row">${kinds.map(([value, label]) => chip("kind", value, label, design.kind === value)).join("")}</div><div class="ft-row ft-cards" data-scroll>${cards[design.kind]()}</div>`;
+    },
+    renk() {
+      if (design.kind !== "color") return `<p class="ft-hint">Bu desenin renkleri sabit. Başka renkte istersen sipariş notuna yaz, tasarımcımız hazırlasın.</p><div class="ft-row">${chip("kind", "color", "Renkleri değişen desenler", false)}</div>`;
+      return `<div class="ft-row">${[["main", "Ana renk"], ["accent", "Desen rengi"]].map(([key, label]) => `<button type="button" class="ft-chip" data-target="${key}" ${pressed(colorTarget === key)}><i style="background:${design[key]}"></i>${label}</button>`).join("")}<small class="ft-color-name">${FM.colorName(design[colorTarget])}</small></div>
+        <div class="ft-palette" data-scroll>${swatches(FM.PALETTE, colorTarget)}<label class="ft-swatch ft-swatch--custom" title="Başka renk"><i></i><input type="color" data-custom-color aria-label="Başka renk seç" value="${design[colorTarget]}"></label></div>`;
+    },
+    yaka: () => `<div class="ft-row">${COLLARS.map((collar) => chip("collar", collar, collar, design.collar === collar)).join("")}</div>`,
+    logo: () => `<div class="ft-logos">${LOGOS.map(([name, label]) => {
+      const file = design.files[name];
+      return `<div class="ft-upload">${file ? `${thumb(file)}<button type="button" class="ft-remove" data-remove="${name}" aria-label="${label}: kaldır">×</button>` : ""}<label><b${file ? " hidden" : ""}>+</b><span>${label}</span><input type="file" data-upload="${name}" ${ACCEPT}></label></div>`;
+    }).join("")}</div>
+      <div class="ft-row">${toggle("flag", "Türk bayrağı")}<input class="ft-input" data-text="sponsor" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Reklam yazısı" placeholder="ya da reklam yazısı" value="${escape(design.sponsor)}"></div>`,
+    yazi: () => `<div class="ft-row"><input class="ft-input" data-text="club" maxlength="24" autocomplete="off" enterkeyhint="done" aria-label="Sırttaki takım adı" placeholder="Takım adı" value="${escape(design.club)}"></div>
+      <div class="ft-row" data-scroll><small>Renk</small>${swatches(TEXT_COLORS, "text")}</div>
+      <div class="ft-row">${toggle("names", "Oyuncu ismi")}${toggle("numbers", "Numara")}<small class="ft-aside">İsimleri siparişte yazarsın.</small></div>`,
+    sort: () => `<div class="ft-products">${Object.entries(PRODUCTS).map(([value, [group, label]]) => chip("product", value, `${label}<small>${formatTL(GROUPS[group][1])}</small>`, design.product === value)).join("")}</div>
+      ${design.product === "ust" ? "" : `<div class="ft-row" data-scroll><small>Şort</small>${swatches(SHORTS_COLORS, "shorts")}${design.sport === "voleybol" ? "" : toggle("shortsLogo", "Logo") + toggle("shortsNumber", "Numara")}</div>`}
+      ${design.product === "komple" ? `<div class="ft-row"><small>Çorap</small>${swatches(SOCK_COLORS, "socks")}</div>` : ""}`,
+  };
+
+  // Renkli model kartları: düz panel sade bir forma silüetine giydirilir
+  const thumbCache = new Map();
+  function drawThumbs() {
+    form.querySelectorAll("[data-thumb]").forEach((card) => {
+      const w = card.width, h = card.height, g = card.getContext("2d"), shirt = new Path2D();
+      [[.34, .04], [.2, .09], [.02, .32], [.17, .42], [.23, .34], [.23, .96], [.77, .96], [.77, .34], [.83, .42], [.98, .32], [.8, .09], [.66, .04]].forEach(([x, y], i) => (i ? shirt.lineTo(x * w, y * h) : shirt.moveTo(x * w, y * h)));
+      shirt.quadraticCurveTo(w / 2, h * .17, .34 * w, .04 * h);
+      const key = `${card.dataset.thumb}${design.main}${design.accent}`;
+      if (!thumbCache.has(key)) {
+        if (thumbCache.size > 60) thumbCache.clear();
+        thumbCache.set(key, FM.draw(card.dataset.thumb, design.main, design.accent, 264, 352));
+      }
+      g.clip(shirt);
+      g.drawImage(thumbCache.get(key), 0, 0, w, h);
+      const light = g.createLinearGradient(0, 0, w, 0);
+      light.addColorStop(0, "#0004"); light.addColorStop(.45, "#fff2"); light.addColorStop(1, "#0005");
+      g.fillStyle = light; g.fillRect(0, 0, w, h);
+    });
+  }
+
+  let drawnPanel = "";
+  function drawPanel() {
+    const panel = $("panel"), html = PANELS[tool](), key = html + design.main + design.accent;
+    if (key === drawnPanel) return;
+    // Yazı yazılırken alan yeniden kurulmaz
+    if (document.activeElement?.dataset.text && panel.contains(document.activeElement)) { drawnPanel = ""; return; }
+    const view = tool + design.kind + design.sport, same = panel.dataset.view === view;
+    const scroll = same ? [...panel.querySelectorAll("[data-scroll]")].map((row) => row.scrollLeft) : [];
+    // Dokunulan düğme yeniden çizilince klavye odağı aynı düğmede kalsın
+    const focused = panel.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+    panel.innerHTML = html;
+    panel.dataset.view = view;
+    panel.querySelectorAll("[data-scroll]").forEach((row, i) => { if (scroll[i]) row.scrollLeft = scroll[i]; });
+    if (focused) [...panel.querySelectorAll("button, input")].find((item) => Object.entries(focused).every(([k, v]) => item.dataset[k] === v))?.focus({ preventScroll: true });
+    if (!same) {
+      const selected = panel.querySelector('.ft-cards [aria-pressed="true"]'), row = selected?.parentElement;
+      if (row) row.scrollLeft = selected.offsetLeft - row.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
+    }
+    drawnPanel = key;
+    drawThumbs();
+  }
+  function draw() {
+    $("sport").value = design.sport;
+    drawPanel();
+    const tools = Object.entries(TOOLS).filter(([name]) => name !== "yaka" || design.sport === "futbol");
+    if ($("tools").childElementCount !== tools.length) $("tools").innerHTML = tools.map(([name, [label, icon]]) => `<button type="button" data-tool="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</button>`).join("");
+    $("tools").querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.tool === tool)));
+    const [label, price] = GROUPS[PRODUCTS[design.product][0]];
+    $("price").textContent = `${formatTL(price)} / adet`;
+    $("product").textContent = label;
+    $("undo").disabled = !history_.length;
+    drawView();
+  }
+  function openTool(name) { tool = name; setView(TOOLS[name][2]); draw(); }
+  function setView(name) { form.formaView?.(name); stage.dataset.view = name; drawView(); }
+  function drawView() {
+    const current = stage.dataset.view === "gogus" ? "on" : stage.dataset.view;
+    form.querySelectorAll("[data-view-pick]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.viewPick === current)));
+    drawSpots();
+  }
+
+  // Formanın üstündeki + işaretleri: dokununca o bölümün aracı açılır
+  function drawSpots() {
+    const zones = form.formaZones?.();
+    if (!zones) return;
+    const match = canvas.style.transform.match(/translate\((.+?)%, (.+?)%\) scale\((.+?)\)/);
+    const [tx, ty, scale] = match ? match.slice(1).map(Number) : [0, 0, 1];
+    const w = canvas.offsetWidth, h = canvas.offsetHeight;
+    const crest = design.files["logo-left"] || design.flag;
+    const spots = [["logoLeft", "logo", "Sol göğse logo ekle", crest], ["sponsor", "logo", "Göğüs reklamı ekle", design.files.sponsor || design.sponsor], ["club", "yazi", "Takım adını yaz", design.club]];
+    if (design.product !== "ust" && design.sport !== "voleybol") spots.push(["shortsLogo", "sort", "Şortu düzenle", crest]);
+    $("spots").innerHTML = spots.filter(([zone, , , done]) => zones[zone] && !done).map(([zone, target, label]) => {
+      const [x0, y0, x1, y1] = zones[zone], club = zone === "club"; // takım adında işaret yazının sağ üst köşesinde
+      const x = canvas.offsetLeft + w * (tx / 100 + scale * (club ? x1 : (x0 + x1) / 2)), y = canvas.offsetTop + h * (ty / 100 + scale * (club ? y0 : (y0 + y1) / 2));
+      const outside = x < 12 || x > stage.clientWidth - 12 || y < 12 || y > stage.clientHeight - 12;
+      return outside ? "" : `<button type="button" class="ft-spot" data-tool="${target}" aria-label="${label}" style="left:${x}px;top:${y}px"><i>+</i></button>`;
+    }).join("");
+  }
+  form.addEventListener("forma-render", () => { drawSpots(); if ($("order").open) drawSummaryImage(); });
+  new ResizeObserver(drawSpots).observe(stage);
+
+  // ---------------------------------------------------------------------------
+  // Tasarım olayları
+  // ---------------------------------------------------------------------------
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { set, value, toggle: key, tool: name, viewPick, target, remove, index } = button.dataset;
+    if (name) openTool(name);
+    else if (viewPick) setView(viewPick);
+    else if (target) { colorTarget = target; draw(); }
+    else if (key) change({ [key]: !design[key] });
+    else if (set === "keeperColor") { order.keeperColor = value; drawOrder(); }
+    else if (set && design[set] !== value) change({ [set]: value });
+    else if (remove) {
+      const files = { ...design.files };
+      const rest = remove === "design" ? files.design.filter((_, i) => i !== Number(index)) : [];
+      if (rest.length) files.design = rest; else delete files[remove];
+      change({ files });
+    }
+  });
+  $("sport").addEventListener("change", (event) => changeSport(event.target.value));
+  $("undo").addEventListener("click", () => { design = history_.pop(); if (tool === "yaka" && design.sport !== "futbol") tool = "desen"; apply(); });
+  $("reset").addEventListener("click", () => { remember(); design = newDesign(); apply(); openTool("desen"); notify("Yeni tasarım açıldı. Eskisine dönmek için geri al düğmesine dokun."); });
+
+  let colorTimer, pickingColor = false;
+  $("panel").addEventListener("input", (event) => {
+    const input = event.target;
+    if ("customColor" in input.dataset) {
+      if (!pickingColor) { remember(); pickingColor = true; }
+      design[colorTarget] = input.value;
+      clearTimeout(colorTimer);
+      colorTimer = setTimeout(() => { field(colorTarget === "main" ? "main-color" : "accent-color").value = input.value; form.dispatchEvent(new Event("design-change")); }, 60);
+    } else if (input.dataset.text) {
+      if (!input.dataset.started) { remember(); input.dataset.started = "1"; }
+      design[input.dataset.text] = upper(input.value);
+      apply();
+    }
+  });
+  $("panel").addEventListener("change", (event) => {
+    const input = event.target, name = input.dataset.upload;
+    if ("customColor" in input.dataset) { pickingColor = false; clearTimeout(colorTimer); applied = null; apply(); }
+    else if (name) {
+      const files = acceptFiles([...input.files]);
+      input.value = "";
+      if (!files.length) return;
+      $("notice").hidden = true;
+      if (name === "design") {
+        const all = [...fileList("design"), ...files];
+        if (all.length > MAX_DESIGNS) notify(`En fazla ${MAX_DESIGNS} tasarım görseli yükleyebilirsin; ilk ${MAX_DESIGNS} dosya alındı.`);
+        change({ files: { ...design.files, design: all.slice(0, MAX_DESIGNS) } });
+      } else change({ files: { ...design.files, [name]: files[0] } });
+    }
+  });
+  $("panel").addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.dataset.text) event.target.blur(); });
+  $("panel").addEventListener("focusout", (event) => { if (event.target.dataset.text) setTimeout(draw, 0); });
+
+  // ---------------------------------------------------------------------------
+  // Sipariş ekranı
+  // ---------------------------------------------------------------------------
+  const counts = order.counts;
+  const keeperName = () => (design.sport === "voleybol" ? "Libero" : "Kaleci");
+  const currentOrder = () => ({ ...counts, sport: design.sport, keepers: design.sport === "futbol" ? counts.keepers : 0 });
+  const shirtCount = () => counts.single + counts.kit + counts.full;
+  const issue = () => FK.orderIssue(currentOrder()) || (currentOrder().keepers > shirtCount() ? "Kaleci sayısı forma sayısından fazla olamaz." : "");
+  const quote = () => { const o = currentOrder(); return FK.quoteOrder({ ...o, keepers: Math.min(o.keepers, shirtCount()) }); };
+  const players = () => (order.roster ? parsePlayers($("roster").value, COMMERCE.maxQty) : []);
+  const limit = (key) => (key === "socks" ? COMMERCE.maxSocks : COMMERCE.maxQty);
+  const setCount = (key, value) => { counts[key] = Math.max(0, Math.min(limit(key), Math.floor(Number(value) || 0))); };
+
+  const stepper = (key, label, price, main) => `<div class="ft-count${main ? " ft-count--main" : ""}"><span>${label}<small>${key === "keepers" ? "+" : ""}${formatTL(price)}</small></span><div class="ft-stepper"><button type="button" data-count="${key}" data-by="-1" aria-label="${label}: azalt">−</button><input type="number" inputmode="numeric" min="0" max="${limit(key)}" data-count-input="${key}" value="${counts[key]}" aria-label="${label} adedi"><button type="button" data-count="${key}" data-by="1" aria-label="${label}: artır">+</button></div></div>`;
+  function drawCounts() {
+    const main = PRODUCTS[design.product][0], football = design.sport === "futbol";
+    const others = Object.keys(GROUPS).filter((key) => key !== main);
+    $("counts").innerHTML = stepper(main, ...GROUPS[main], true)
+      + (football ? stepper("keepers", "Bunların kaçı kaleci?", COMMERCE.goalkeeper) : "")
+      + (football && counts.keepers ? `<div class="ft-row"><small>Kaleci rengi</small>${swatches(KEEPER_COLORS, "keeperColor", order.keeperColor)}</div>` : "")
+      + (order.mixed ? others.map((key) => stepper(key, ...GROUPS[key])).join("") : '<button type="button" class="ft-link" data-mixed>+ Farklı ürün ekle</button>');
+  }
+  // keepCounts: adet alanına yazılırken alan yeniden kurulmaz
+  function drawOrder(keepCounts = false) {
+    if (!keepCounts) drawCounts();
+    const problem = issue(), { total, parts } = quote(), o = currentOrder();
+    // Karışık siparişte alt çubukta yalnızca toplam adetler yazar; fiyatlar yukarıdaki satırlarda
+    const amounts = [[shirtCount(), "forma"], [o.shorts, "tek şort"], [o.socks, "ek çorap"], [o.keepers, "kaleci"]];
+    $("issue").textContent = problem;
+    $("issue").hidden = !problem;
+    $("total").textContent = formatTL(total);
+    $("total-detail").textContent = parts.length > 1 ? amounts.filter(([n]) => n).map(([n, name]) => `${n} ${name}`).join(", ") : parts[0] || "Adet gir";
+    $("send").setAttribute("aria-disabled", String(Boolean(problem)));
+    form.querySelectorAll("[data-roster]").forEach((button) => button.setAttribute("aria-pressed", String((button.dataset.roster === "now") === order.roster)));
+    $("roster-box").hidden = !order.roster;
+    $("roster-later").hidden = order.roster;
+
+    const list = players(), difference = list.length - shirtCount(), noSize = list.filter((p) => !p.size).length, twice = repeatedNumbers(list);
+    $("roster-list").innerHTML = list.map((p) => `<li><b>${escape(p.number || "–")}</b><span>${escape(p.name || "İsimsiz")}${p.keeper ? ` (${keeperName().toLocaleLowerCase("tr-TR")})` : ""}${p.noShorts ? " (şortsuz)" : ""}</span>${p.size && !p.unclear ? `<span>${p.size}</span>` : `<em>${p.size ? `beden ${p.size} mi?` : "beden yok"}</em>`}</li>`).join("");
+    $("roster-status").replaceChildren(...[
+      list.length && `${list.length} oyuncu${noSize ? `, ${noSize} beden eksik` : ""}. `,
+      twice.length && `${twice.join(", ")} numara birden fazla oyuncuda. `,
+      list.length && difference && Object.assign(document.createElement("button"), { type: "button", className: "ft-link", textContent: `Forma adedini ${list.length} yap`, onclick: matchCount }),
+    ].filter(Boolean));
+    $("roster-mixed").hidden = !(counts.single && counts.kit + counts.full);
+  }
+  function matchCount() {
+    const main = PRODUCTS[design.product][0];
+    setCount(main, counts[main] + players().length - shirtCount());
+    drawOrder();
+  }
+
+  const modelName = () => {
+    if (design.kind === "upload") return "Kendi desenim";
+    if (design.kind === "gallery") return `Hazır desen ${design.pattern}`;
+    return `${FM.MODELS.find((m) => m.code === design.model).name} (${design.model})`;
+  };
+  const hasShorts = () => counts.kit + counts.full + counts.shorts > 0;
+  const summary = () => [
+    SPORTS[design.sport], design.ref && `Katalog modeli ${design.ref}`,
+    design.kind === "color" && `${FM.colorName(design.main)} / ${FM.colorName(design.accent)}`,
+    design.sport === "futbol" && design.collar, design.club && `Takım adı: ${design.club}`, design.sponsor && !design.files.sponsor && `Reklam: ${design.sponsor}`,
+    ...LOGOS.filter(([name]) => design.files[name]).map(([, label]) => label), design.flag && "Türk bayrağı",
+  ].filter(Boolean).join(", ");
+  function drawSummaryImage() {
+    const target = $("summary-image"), g = target.getContext("2d"), size = target.width;
+    const back = g.createLinearGradient(0, 0, 0, size);
+    back.addColorStop(0, "#f3f4f6"); back.addColorStop(1, "#c9cdd4");
+    g.fillStyle = back; g.fillRect(0, 0, size, size);
+    g.drawImage(canvas, 0, 0, size, size);
+  }
+
+  // Sipariş ekranı açıkken geri tuşu tasarıma döner
+  function openOrder() {
+    const main = PRODUCTS[design.product][0];
+    if (!order.mixed) for (const key of Object.keys(GROUPS)) if (key !== main) counts[key] = 0;
+    if (!counts[main] && !(order.mixed && shirtCount())) counts[main] = main === "single" && design.sport !== "voleybol" ? COMMERCE.minSingle : COMMERCE.minSet;
+    form.dataset.final = "";
+    form.dispatchEvent(new Event("design-detail"));
+    $("summary-model").textContent = modelName();
+    $("summary-detail").textContent = summary();
+    showResult(false);
+    drawOrder();
+    drawSummaryImage();
+    $("order").showModal();
+    $("order-title").focus();
+    $("order-scroll").scrollTop = 0;
+    history.pushState({ order: true }, "");
+  }
+  function closeOrder() {
+    $("order").close();
+    delete form.dataset.final;
+    form.dispatchEvent(new Event("design-detail"));
+    draw();
+    $("open-order").focus({ preventScroll: true });
+  }
+  const back = () => history.back();
+  window.addEventListener("popstate", () => { if ($("order").open) closeOrder(); });
+  $("open-order").addEventListener("click", openOrder);
+  $("back").addEventListener("click", back);
+  $("edit").addEventListener("click", back);
+  $("order").addEventListener("cancel", (event) => { event.preventDefault(); if (!sending) back(); });
+  $("order").addEventListener("click", (event) => {
+    if (event.target === $("order") && !sending) { back(); return; } // bilgisayarda pencerenin dışı
+    const { count, by, roster } = event.target.closest("button")?.dataset || {};
+    if (count) { setCount(count, counts[count] + Number(by)); drawOrder(); $("counts").querySelector(`[data-count="${count}"][data-by="${by}"]`)?.focus({ preventScroll: true }); }
+    else if (roster) { order.roster = roster === "now"; drawOrder(); if (order.roster) $("roster").focus(); }
+    else if (event.target.closest("[data-mixed]")) { order.mixed = true; drawOrder(); }
+  });
+  $("counts").addEventListener("input", (event) => { const key = event.target.dataset.countInput; if (key) { setCount(key, event.target.value); drawOrder(true); } });
+  $("counts").addEventListener("change", () => drawOrder());
+  $("roster").addEventListener("input", () => {
+    const keepers = players().filter((p) => p.keeper).length;
+    if (keepers && design.sport === "futbol") counts.keepers = keepers;
+    drawOrder();
+  });
+
+  // Görseli kaydet: telefonda paylaşım menüsü açılır, desteklenmiyorsa görsel indirilir
+  $("save-image").addEventListener("click", async () => {
+    const file = await form.formaPreview?.().catch(() => null);
+    if (!file) return;
+    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Forma Kutusu tasarımım" }); return; }
+      catch (error) { if (error?.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(file);
+    Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  });
+
+  // ---------------------------------------------------------------------------
+  // WhatsApp mesajı ve gönderim
+  // ---------------------------------------------------------------------------
+  function buildMessage(saved) {
+    const d = design, q = quote(), list = players(), yes = (on) => (on ? "Var" : "Yok");
+    const logoLine = ([name, label]) => {
+      const file = d.files[name];
+      if (name === "logo-left" && d.flag) return `${label}: Türk bayrağı${file ? ` (yüklenen logo sağ göğse geçer, dosya: ${file.name})` : ""}`;
+      if (file) return `${label}: Var (dosya: ${file.name})${name === "logo-right" ? ", NORA logosu iki logonun ortasında" : ""}`;
+      return name === "sponsor" && d.sponsor ? `${label}: Yazı – ${d.sponsor}` : `${label}: Yok`;
+    };
+    const lines = [
+      "Merhaba, sipariş vermek istiyorum.",
+      ...(saved ? [`Sipariş kodu: ${saved.code}`, `Logo ve tasarım dosyaları: ${saved.url}`] : []),
+      "",
+      `Model: ${modelName()}`,
+      `Branş: ${SPORTS[d.sport]}`,
+      ...(d.ref ? [`Referans model: ${d.ref}`] : []),
+      ...(d.kind === "color" ? [`Ana renk: ${FM.colorName(d.main)}`, `Desen rengi: ${FM.colorName(d.accent)}`] : []),
+      ...(d.kind === "upload" ? [`Tasarım görselleri: ${fileList("design").map((file) => file.name).join(", ") || "Buradan göndereceğim"}`] : []),
+      `Yaka: ${d.sport === "futbol" ? d.collar : "V yaka"}`,
+      "Kumaş: Poly Mesh",
+      "",
+      "ÜRÜNLER",
+      ...q.parts.map((part) => `- ${part}`),
+      `TOPLAM TUTAR: ${formatTL(q.total)}`,
+      "",
+      "FORMA ÖNÜ",
+      ...LOGOS.map(logoLine),
+      "",
+      "FORMA ARKASI",
+      `Takım adı: ${d.club || "Yok"}`,
+      `Numara: ${yes(d.numbers)}`,
+      `İsim: ${yes(d.names)}`,
+      `Yazı ve numara rengi: ${colorName(TEXT_COLORS, d.text)}`,
+    ];
+    if (hasShorts()) {
+      lines.push("", "ŞORT", `Şort rengi: ${colorName(SHORTS_COLORS, d.shorts)}`);
+      if (d.sport !== "voleybol") lines.push(`Sağ paça logo: ${yes(d.shortsLogo)}`, `Sol paça numara: ${yes(d.shortsNumber)}`);
+    }
+    if (q.full + q.socks) lines.push("", `Çorap rengi: ${colorName(SOCK_COLORS, d.socks)}`);
+    if (q.keepers) lines.push("", `Kaleci forması: ${q.keepers} adet, uzun kol, ${colorName(KEEPER_COLORS, order.keeperColor)}`);
+    const note = $("note").value.trim();
+    if (note) lines.push("", "SİPARİŞ NOTU", note);
+    if (list.length) {
+      lines.push("", "LİSTE (NUMARA - İSİM - BEDEN)", ...list.map((p, i) => {
+        const extras = [p.keeper && keeperName(), p.noShorts && "Şortsuz", p.unclear && "beden kontrol edilecek"].filter(Boolean).join(", ");
+        return `${i + 1}. ${p.number || "-"} - ${p.name || "-"} - ${p.size || "beden yok"}${extras ? ` (${extras})` : ""}`;
+      }));
+      if (list.length !== q.shirts) lines.push(`Not: ${q.shirts} forma için ${list.length} oyuncu yazıldı.`);
+    } else lines.push("", "İsim, numara ve beden listesini buradan göndereceğim.");
+    return lines.join("\n");
+  }
+
+  // Dosyaları tek istekte sipariş koduyla kaydeder (functions/api/siparis.js). Gövde: 4 bayt liste
+  // uzunluğu + JSON dosya listesi + dosyalar arka arkaya. Başarısızsa null döner.
+  const MAX_ORDER_UPLOAD = 40 * 1024 * 1024;
+  async function saveOrderFiles(files) {
+    if (files.reduce((sum, { file }) => sum + file.size, 0) > MAX_ORDER_UPLOAD) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    try {
+      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file }) => ({ label, name: file.name, size: file.size }))));
+      const head = new DataView(new ArrayBuffer(4));
+      head.setUint32(0, list.length);
+      const response = await fetch("/api/siparis", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: new Blob([head, list, ...files.map(({ file }) => file)]),
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      const { code } = await response.json();
+      return code ? { code, url: `${location.origin}/siparis/${code}` } : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  // Siparişle birlikte gidecek dosyalar: önizleme görseli, logolar, reklam ve müşterinin deseni
+  async function orderFiles() {
+    const preview = form.formaPreview ? await form.formaPreview().catch(() => null) : null;
+    return [
+      preview && { label: "Forma önizlemesi", file: preview },
+      ...LOGOS.filter(([name]) => design.files[name]).map(([name, label]) => ({ label, file: design.files[name] })),
+      ...(design.kind === "upload" ? fileList("design").map((file, i) => ({ label: `Tasarım görseli ${i + 1}`, file })) : []),
+    ].filter(Boolean);
+  }
+
+  let sending = false;
+  $("send").addEventListener("click", async () => {
+    if (sending) return;
+    if (issue()) { $("issue").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    sending = true;
+    const label = $("send").textContent;
+    $("send").disabled = true;
+    $("send").textContent = "Kaydediliyor…";
+    try {
+      // Dosyalar önce sipariş koduyla kaydedilir, bağlantısı mesaja yazılır. Kayıt yapılamazsa
+      // sipariş yine WhatsApp'a gider; müşteri dosyaları tek dokunuşla paylaşır ya da indirir.
+      const files = await orderFiles();
+      const saved = files.length ? await saveOrderFiles(files) : null;
+      const message = buildMessage(saved);
+      navigator.clipboard?.writeText(message).catch(() => {});
+      drawResult(files, saved, message);
+      showResult(true);
+      FK.openWhatsApp(message, { stay: true });
+    } finally {
+      sending = false;
+      $("send").disabled = false;
+      $("send").textContent = label;
+    }
+  });
+
+  function showResult(on) {
+    $("order-form").hidden = on;
+    $("order-bar").hidden = on;
+    $("result").hidden = !on;
+    $("order-title").textContent = on ? "Son adım" : "Siparişin";
+    if (on) { $("order-scroll").scrollTop = 0; $("order-title").focus(); }
+  }
+  $("result-back").addEventListener("click", () => showResult(false));
+
+  // wa.me bağlantısı dosya taşıyamaz: forma görseli telefonun paylaşma menüsünden ayrıca gönderilir
+  function drawResult(files, saved, message) {
+    const node = (tag, props, ...children) => { const item = Object.assign(document.createElement(tag), props); item.append(...children); return item; };
+    const share = (list, label) => {
+      const button = node("button", { type: "button", className: "ft-button ft-button--quiet", textContent: label });
+      button.addEventListener("click", () => navigator.share({ files: list }).catch(() => {}));
+      return button;
+    };
+    const download = (file, label, className) => node("a", { href: URL.createObjectURL(file), download: file.name, textContent: label, className });
+    const steps = [node("a", { className: "ft-button", href: FK.whatsappUrl(message), target: "_blank", rel: "noopener noreferrer", textContent: "1. WhatsApp mesajını gönder" })];
+    const content = [];
+    if (saved) {
+      const shirt = files.find(({ label }) => label === "Forma önizlemesi")?.file;
+      if (shirt) {
+        const photo = new File([shirt], `${saved.code}-forma.jpg`, { type: shirt.type });
+        steps.push(navigator.canShare?.({ files: [photo] }) ? share([photo], "2. Forma görselini gönder") : download(photo, "2. Forma görselini indir ve gönder", "ft-button ft-button--quiet"));
+      }
+      content.push(node("p", { className: "ft-code" }, "Sipariş kodun ", node("strong", { textContent: saved.code })),
+        node("p", {}, `Mesajı gönder, bu sayfaya dön, forma görselini de aynı sohbete gönder. ${files.length > 1 ? "Logoların bu koda kaydedildi, yeniden göndermen gerekmez." : ""}`),
+        ...steps, node("a", { className: "ft-link", href: saved.url, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
+    } else {
+      const all = files.map(({ file }) => file);
+      content.push(node("p", {}, files.length ? "Dosyalar kaydedilemedi. Mesajı gönderdikten sonra şu dosyaları da aynı sohbete gönder:" : "Mesajı WhatsApp'tan gönder, gerisini oradan tamamlayalım."));
+      if (files.length) content.push(node("ul", {}, ...files.map(({ label, file }) => node("li", {}, download(file, `${label}: indir`, "ft-link")))));
+      if (files.length && navigator.canShare?.({ files: all })) steps.push(share(all, "2. Dosyaları gönder"));
+      content.push(...steps);
+    }
+    $("result-content").replaceChildren(...content);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Açılış: kayıtlı taslak, sonra bağlantıyla gelen seçimler
+  // ?model=KOD hazır desenlerde varsa o desen seçilir; yoksa (katalog modeli) siparişe referans olarak
+  // eklenir. ?desen=kendi yükleme bölümünü açar. ?from=price hesaplayıcıdaki adetleri getirir.
+  // ---------------------------------------------------------------------------
+  loadDraft();
+  const params = new URLSearchParams(location.search);
+  const code = upper(params.get("model") || "").replace(/İ/g, "I").replace(/[^A-Z0-9-]/g, "").slice(0, 16);
+  const price = FK.parsePriceSelection(params);
+  const goSport = (sport) => { if (SPORTS[sport]) Object.assign(design, sportDefaults(sport)); };
+  if (/^[A-Z]+-/.test(code) && knownPattern(code)) { goSport(patternSport(code)); Object.assign(design, { kind: "gallery", pattern: code, ref: "" }); }
+  else if (code) {
+    goSport(params.get("brans"));
+    design.ref = code;
+    notify(`${code} modeli siparişine eklendi. Aşağıdan ona yakın bir desen seçebilirsin.`);
+  } else if (params.get("desen") === "kendi") Object.assign(design, { kind: "upload", text: design.text === "#ffffff" ? "#111111" : design.text });
+  else if (price) {
+    const { sport, ...amounts } = price, { single, kit, full } = price;
+    goSport(sport);
+    design.product = single && !kit && !full ? "ust" : full && full >= kit ? "komple" : "takim";
+    Object.assign(counts, amounts);
+    order.mixed = Object.keys(GROUPS).filter((key) => counts[key]).length > 1;
+    notify("Hesaplayıcıdaki adetlerin aktarıldı. Tasarımını yap, siparişte hazır duruyor.");
+  }
+  stage.dataset.view = "takim";
+  apply();
+
+  // Araç ekrandayken alttaki yüzen WhatsApp düğmesi "Sipariş ver"in üstüne binmesin
+  new IntersectionObserver(([entry]) => document.body.classList.toggle("design-in-view", entry.isIntersecting), { rootMargin: "0px 0px -80px 0px" }).observe(form);
+})();

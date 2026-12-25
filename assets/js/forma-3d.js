@@ -1,7 +1,7 @@
 /*
   Forma Kutusu – isteğe bağlı 3D forma önizlemesi (WebGL 2, bağımlılıksız)
   2D önizleme varsayılandır. Model (assets/onizleme/forma-3d.glb) ve WebGL yalnızca
-  "3D önizleme" düğmesine basılınca yüklenir. Desen, renk, logo ve yazılar 2D önizlemeden
+  "3D" düğmesine basılınca yüklenir. Desen, renk, logo ve yazılar 2D önizlemeden
   (form.formaParts) alınır; dosyalar yalnızca tarayıcıda işlenir, hiçbir yere yüklenmez.
   Model: 3D Jersey Kit "Shirt" (futbol forması, bisiklet yaka). UV kalıbı düz ve parçalar
   ayrık olduğu için desen, logo ve yazılar kalıp üzerine doğrudan yerleştirilir.
@@ -9,23 +9,20 @@
 (() => {
   "use strict";
 
-  const form = document.querySelector("[data-order-form][data-wizard]");
-  const box = form?.querySelector("[data-forma3d]");
+  const form = document.querySelector("[data-order-form]");
   const stage = form?.querySelector("[data-preview-stage]");
   const toggle = stage?.querySelector("[data-forma3d-toggle]");
-  if (!box || !toggle) return;
+  const note = stage?.querySelector("[data-forma3d-note]");
+  if (!toggle || !note) return;
 
   const MODEL = "/assets/onizleme/forma-3d.glb?v=20261107a";
-  const controls = box.querySelector("[data-forma3d-controls]");
-  const note = box.querySelector("[data-forma3d-note]");
-  const collarPick = box.querySelector("[data-forma3d-collar]");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const small = window.matchMedia("(max-width: 60rem)").matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
   const el = (name) => form.elements[name];
   const isOn = (name) => Boolean(el(name)?.checked);
   const val = (name) => el(name)?.value || "";
-  // Bilgi satırı: 3D açıkken ya da bir uyarı varken görünür (kontroller yalnızca 3D açıkken)
-  const say = (text) => { note.textContent = text; note.hidden = !text; box.hidden = !active && !text; };
+  // Bilgi satırı: 3D açıkken ya da bir uyarı varken görünür
+  const say = (text) => { note.textContent = text; note.hidden = !text; };
 
   // ---------------------------------------------------------------------------
   // UV kalıbı (glTF UV, v aşağı doğru). Ön kalıp UV'de düz, arka kalıp UV'de aynalıdır:
@@ -47,7 +44,7 @@
   // ---------------------------------------------------------------------------
   // Durum
   // ---------------------------------------------------------------------------
-  const VIEWS = { takim: -0.55, on: 0, arka: Math.PI };
+  const VIEWS = { takim: -0.55, on: 0, gogus: 0, arka: Math.PI };
   const cam = { yaw: VIEWS.takim, pitch: 0.06, zoom: 1 };
   let active = false, gl = null, scene = null, loading = null, raf = 0, dirtyTex = true, tween = null;
   let layer, canvas, status;
@@ -341,7 +338,7 @@ void main() {
     else tween = { from: cam.yaw, to: target, p0: cam.pitch, p1: pitch, t0: performance.now(), ms: 450 };
     request();
   }
-  const currentView = () => form.querySelector('[data-view][aria-selected="true"]')?.dataset.view || "takim";
+  const currentView = () => stage.dataset.view || "takim";
 
   // ---------------------------------------------------------------------------
   // Katman, sürükleyerek döndürme ve klavye
@@ -356,7 +353,7 @@ void main() {
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "3D forma önizlemesi. Döndürmek için sürükleyin ya da sol ve sağ ok tuşlarını kullanın.");
     status = document.createElement("span");
-    status.className = "order-studio__status forma3d__status";
+    status.className = "forma3d__status";
     status.setAttribute("aria-live", "polite");
     layer.append(canvas, status);
     stage.querySelector("canvas").after(layer);
@@ -426,8 +423,7 @@ void main() {
   function setActive(on) {
     active = on;
     toggle.setAttribute("aria-pressed", String(on));
-    toggle.textContent = on ? "2D'ye dön" : "3D önizleme";
-    controls.hidden = !on;
+    toggle.textContent = on ? "2D" : "3D";
     stage.classList.toggle("is-3d", on);
     if (layer) layer.hidden = !on;
     if (on) { collarNote(); request(); }
@@ -458,40 +454,18 @@ void main() {
   }
 
   toggle.addEventListener("click", () => (active ? setActive(false) : open()));
-  controls.addEventListener("click", (e) => {
-    const turn = e.target.closest("[data-forma3d-turn]");
-    if (turn) turnTo(cam.yaw - Number(turn.dataset.forma3dTurn) * (Math.PI / 4), cam.pitch);
-    else if (e.target.closest("[data-forma3d-reset]")) reset();
-  });
   // Ön / Arka / Takım sekmeleri 3D'de kamerayı çevirir
-  // Sekme tıklaması ya da akordeonun seçtiği görünüm (forma-sihirbaz.js setView → form.formaView)
   const view2d = form.formaView;
   form.formaView = (name) => {
     view2d?.(name);
     if (active) turnTo(VIEWS[name || "takim"] ?? VIEWS.takim);
   };
-  // 2D önizleme her çizimden sonra haber verir: doku yenilenir
-  form.addEventListener("forma-render", () => { dirtyTex = true; if (active) request(); });
-
-  // Yaka: 3D panelindeki seçim 1. adımdaki yaka kartlarıyla aynı alanı değiştirir
-  const syncCollar = () => { collarPick.value = val("collar") || "Sıfır yaka"; };
-  collarPick.addEventListener("change", () => {
-    const radio = form.querySelector(`input[name="collar"][value="${collarPick.value}"]`);
-    if (!radio) return;
-    radio.checked = true;
-    radio.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  // Branş: 3D şimdilik yalnızca futbol forması için
-  // Branş: 3D model futbol forması; basketbol ve voleybolda düğme gizlenir, 2D önizleme sürer
-  const syncSport = () => {
+  // 2D önizleme her çizimden sonra haber verir: doku ve yaka notu yenilenir. 3D model futbol
+  // forması; basketbol ve voleybolda düğme gizlenir, 2D önizleme sürer.
+  form.addEventListener("forma-render", () => {
+    dirtyTex = true;
     toggle.hidden = !futbol();
     if (!futbol() && active) setActive(false);
-  };
-  form.addEventListener("change", (e) => {
-    if (e.target.name === "collar") { syncCollar(); if (active) collarNote(); }
-    else if (e.target.name === "sport") syncSport();
+    if (active && scene) { collarNote(); request(); }
   });
-  controls.hidden = true;
-  syncCollar();
-  syncSport();
 })();

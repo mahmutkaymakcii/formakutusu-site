@@ -261,6 +261,7 @@ function pageShell({
   pageClass = "",
   preloadImage = "",
   scripts = [],
+  styles = [],
   ctaMessage = "",
   hideCtaOnHero = false,
 }) {
@@ -306,7 +307,8 @@ function pageShell({
   <link rel="preload" href="/assets/fonts/unbounded-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${assetUrl("assets/css/site.css")}">
-  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261120p">
+  <link rel="stylesheet" href="/assets/css/neon-sport.css?v=20261120p">${styles.map((href) => `
+  <link rel="stylesheet" href="${href}">`).join("")}
   ${schemaTags(schemas)}
   <script src="${assetUrl("assets/js/site.js")}" defer></script>${scripts.map((src) => `
   <script src="${src}" defer></script>`).join("")}
@@ -875,414 +877,77 @@ const productDetailConfig = {
   },
 };
 
-function orderUpload(name, label, noneLabel, altLabel = "", textLabel = "") {
-  const alt = altLabel
-    ? `<label class="order-check"><input type="checkbox" name="${name}-alt" data-upload-alt="${altLabel}"> ${altLabel}</label>`
-    : "";
-  return `<div class="order-upload" data-upload>
-                    <label class="order-upload__field"><span>${label}</span><input type="file" name="${name}" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" data-upload-input></label>
-                    <p class="order-upload__preview" data-upload-preview hidden></p>${textLabel ? `
-                    <label class="order-field"><span>${textLabel} <small>(logo dosyan yoksa)</small></span><input type="text" name="${name}-text" maxlength="20" autocomplete="off" placeholder="ÖRN. FİRMA ADI" data-uppercase data-upload-text></label>` : ""}
-                    <div class="order-checks">${alt}<label class="order-check"><input type="checkbox" name="${name}-none" data-upload-none> ${noneLabel}</label></div>
-                  </div>`;
-}
-
-function orderSelect(name, label, options, placeholder = "") {
-  const empty = placeholder ? `<option value="">${placeholder}</option>` : "";
-  const items = options.map(([value, text]) => `<option value="${value}">${text}</option>`).join("");
-  return `<label class="order-field"><span>${label}</span><select name="${name}" required>${empty}${items}</select></label>`;
-}
-
-// Önizlemeli formların "Desen Seç" galerisi: assets/data/desenler.json (branş + model kodu).
-// Dosyalar /assets/onizleme/desen/<kod>.jpg (1650 px yükseklik) ve <kod>-k.jpg (180 px küçük kopya).
-// Galeri seçilen branşın desenlerini gösterir; liste futbol, basketbol, voleybol sırasıyla.
+// Hazır desen kodları: assets/data/desenler.json (branş sırası futbol, basketbol, voleybol).
+// Dosyalar /assets/onizleme/desen/<kod>.jpg (1650 px yükseklik) ve <kod>-k.jpg (180 px küçük kopya);
+// branş koddan anlaşılır (FK-B, FK-V, diğerleri futbol).
 const sportOrder = { futbol: 0, basketbol: 1, voleybol: 2 };
-const previewPatterns = JSON.parse(fs.readFileSync(path.join(root, "assets", "data", "desenler.json"), "utf8"))
+const patternCodes = JSON.parse(fs.readFileSync(path.join(root, "assets", "data", "desenler.json"), "utf8"))
   .sort((a, b) => sportOrder[a.sport] - sportOrder[b.sport] || a.code.localeCompare(b.code))
-  .map(({ sport, code }) => {
-    const file = `/assets/onizleme/desen/${code.toLowerCase()}`;
-    return { sport, code, src: `${file}.jpg`, thumb: `${file}-k.jpg` };
-  });
+  .map(({ code }) => code);
 
-// Beyaz ve siyaha ek yazı/numara renkleri (önizleme ve sipariş mesajı)
-const textColors = [["#d4af37", "Gold"], ["#c8102e", "Kırmızı"], ["#14254f", "Lacivert"], ["#ffd400", "Sarı"]];
-
-const shortsColors = [["#111111", "Siyah"], ["#ffffff", "Beyaz"], ["#14254f", "Lacivert"], ["#c8102e", "Kırmızı"]];
-
-// three: Forma tasarla sihirbazında isteğe bağlı 3D önizleme düğmesi (forma-3d.js açar)
-function previewStage({ three = false } = {}) {
-  return `<div class="order-studio__stage" data-preview-stage>
-              <canvas class="order-studio__canvas" width="1848" height="1888" role="img" aria-label="Seçimlerinize göre forma ve şort önizlemesi"></canvas>
-              <span class="order-studio__status" data-preview-status aria-live="polite">Önizleme yükleniyor…</span>
-              <button type="button" class="order-studio__save" data-preview-save hidden><span aria-hidden="true">↓</span> Görseli kaydet</button>${three ? `
-              <button type="button" class="order-studio__3d" data-forma3d-toggle aria-pressed="false" hidden>3D önizleme</button>` : ""}
-            </div>`;
-}
-
-// studio: "gallery" ya da "upload" verilirse form, Desen bölümünde "Hazır desenler" ve "Kendi desenim"
-// sekmeleriyle tek tasarım alanı olur; verilen değer açılıştaki sekmedir.
-function orderForm({ id, sport = "", label, custom = false, preview = "", sportPick = false, studio = "" }) {
-  if (studio) {
-    preview = studio;
-    sportPick = true;
-    custom = studio === "upload";
-  }
-  // Basketbolda polo yaka yok; kaleci yalnızca futbolda, libero yalnızca voleybolda.
-  // Özel tasarım ve Forma + şort formlarında branş müşteri tarafından seçilir; ilgili bölümleri JS gösterir.
-  const pickSport = custom || sportPick;
-  const collars = sport === "basketbol" ? ["Sıfır yaka", "V yaka"] : ["Sıfır yaka", "V yaka", "Polo yaka"];
-  const goalkeeper =
-    pickSport || sport === "futbol"
-      ? `<fieldset class="order-form__section" data-sport-only="futbol"${pickSport ? " hidden" : ""}>
-                <legend>Kaleci</legend>
-                <label class="order-check"><input type="checkbox" name="goalkeeper"> Kaleci forması var (uzun kol)</label>
-                <label class="order-field" data-goalkeeper-count hidden><span>Kaleci forması adedi</span><input type="number" name="goalkeeper-count" min="1" max="60" value="1" inputmode="numeric"></label>
-                <p class="order-form__warning" data-goalkeeper-note hidden>Kaleci formalarında uzun kol için adet başı +50₺ fiyat farkı uygulanır.</p>
-              </fieldset>`
-      : "";
-  const libero =
-    pickSport || sport === "voleybol"
-      ? `<fieldset class="order-form__section" data-sport-only="voleybol"${pickSport ? " hidden" : ""}>
-                <legend>Libero</legend>
-                <label class="order-check"><input type="checkbox" name="libero"> Libero forması var</label>
-                <label class="order-field" data-libero-count hidden><span>Libero forması adedi</span><input type="number" name="libero-count" min="1" max="60" value="1" inputmode="numeric"></label>
-                <p class="order-form__hint" data-libero-note hidden>Libero formaları için fiyat farkı yoktur.</p>
-              </fieldset>`
-      : "";
-  const design = custom && !studio
-    ? `<fieldset class="order-form__section">
-                <legend>Kendi tasarımını yükle</legend>
-                <label class="order-field"><span>Branş</span><select name="sport" required data-order-sport><option value="">Seçin</option><option value="futbol">Futbol</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
-                <div class="order-upload">
-                  <label class="order-upload__field"><span>Desen veya tasarım görselleri <small>(en fazla 5 dosya)</small></span><input type="file" name="design" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" data-design-input></label>
-                  <ul class="order-design-list" data-design-preview hidden></ul>
-                  <p class="order-form__hint">İlk görsel önizlemede formaya uygulanır. Branşı seçtiğinizde önizleme o branşın modeline geçer.</p>
-                </div>
-              </fieldset>`
-    : "";
-  const reel = `<div class="reel" data-pattern-reel data-patterns="${escapeHtml(JSON.stringify(previewPatterns))}">
-                  <span class="reel__label">Desen Seç</span>
-                  <div class="reel__row">
-                    <button type="button" class="reel__nav" data-reel-prev aria-label="Önceki desenler">‹</button>
-                    <div class="reel__track" data-reel-track role="listbox" aria-label="Desenler"></div>
-                    <button type="button" class="reel__nav" data-reel-next aria-label="Sonraki desenler">›</button>
-                  </div>
-                  <p class="reel__meta"><strong data-reel-name>${escapeHtml(previewPatterns[0].code)}</strong><span data-reel-page></span></p>
-                </div>
-                <input type="hidden" name="pattern-code" value="${escapeHtml(previewPatterns[0].code)}">`;
-  const studioPick = studio
-    ? `<fieldset class="order-form__section">
-                <legend>Desen</legend>
-                <div class="pattern-tabs" role="tablist" aria-label="Desen kaynağı">
-                  <button type="button" role="tab" data-pattern-mode="gallery" aria-selected="${studio === "gallery"}">Hazır desenler</button>
-                  <button type="button" role="tab" data-pattern-mode="upload" aria-selected="${studio === "upload"}">Kendi desenim</button>
-                </div>
-                <input type="hidden" name="pattern-mode" value="${studio}">
-                <div data-mode-panel="gallery"${studio === "gallery" ? "" : " hidden"}>
-                ${reel}
-                </div>
-                <div class="order-upload" data-mode-panel="upload"${studio === "upload" ? "" : " hidden"}>
-                  <label class="order-upload__field"><span>Desen veya tasarım görselleri <small>(en fazla 5 dosya)</small></span><input type="file" name="design" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" data-design-input></label>
-                  <ul class="order-design-list" data-design-preview hidden></ul>
-                  <p class="order-form__hint">İlk PNG, JPG veya WEBP görseli önizlemeye uygulanır. SVG ve PDF dosyalarını sipariş görüşmesinde paylaşabilirsin; önizlemede gösterilmez. Her dosya en fazla 10 MB olabilir.</p>
-                </div>
-              </fieldset>`
-    : "";
-  const patternPick =
-    preview === "gallery" && !studio
-      ? `<fieldset class="order-form__section">
-                <legend>Desen</legend>
-                ${reel}
-              </fieldset>`
-      : "";
-  const textColor = preview
-    ? `<div class="order-field" role="radiogroup" aria-label="Yazı ve numara rengi">
-                  <span>Yazı ve numara rengi</span>
-                  <div class="order-colors">
-                    <label class="order-color"><input type="radio" name="text-color" value="#ffffff" data-label="Beyaz"${preview === "upload" ? "" : " checked"}><i style="background:#ffffff"></i> Beyaz</label>
-                    <label class="order-color"><input type="radio" name="text-color" value="#111111" data-label="Siyah"${preview === "upload" ? " checked" : ""}><i style="background:#111111"></i> Siyah</label>
-                    ${textColors.map(([value, name]) => `<label class="order-color"><input type="radio" name="text-color" value="${value}" data-label="${name}"><i style="background:${value}"></i> ${name}</label>`).join("")}
-                  </div>
-                </div>`
-    : "";
-  return `<form class="order-form" data-order-form data-model="${escapeHtml(id)}" data-sport-label="${escapeHtml(label)}"${sport ? ` data-sport="${escapeHtml(sport)}"` : ""}${custom ? " data-custom" : ""}${preview ? ` data-preview="${preview}"` : ""} novalidate>
-              <h2 class="order-form__title">${custom && !studio ? "Özel tasarım siparişini oluştur" : "Siparişini oluştur"}</h2>
-              ${design}
-              <fieldset class="order-form__section">
-                <legend>Sipariş bilgileri</legend>
-                ${sportPick && !custom ? `<label class="order-field"><span>Branş</span><select name="sport" required data-order-sport><option value="">Seçin</option><option value="futbol">Futbol</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
-                ` : ""}<label class="order-field"><span>Adet <small>(en az 5)</small></span><input type="number" name="quantity" min="5" max="60" value="5" inputmode="numeric" required data-order-quantity></label>
-                <div class="order-selects">
-                  ${orderSelect("scope", "Ürün", [["takim", "Forma + şort"], ["ust", "Tek üst forma"]])}
-                  ${orderSelect("collar", "Yaka tipi", collars.map((collar) => [collar, collar]), "Seçin")}
-                  ${orderSelect("socks", "Çorap", [["yok", "Çorap yok"], ["siyah", "Siyah çorap"], ["beyaz", "Beyaz çorap"], ["mavi", "Mavi çorap"], ["kirmizi", "Kırmızı çorap"], ["yesil", "Yeşil çorap"]])}
-                </div>${preview ? `
-                <p class="order-form__hint">${pickSport ? "Futbolda önizleme seçtiğiniz yaka tipiyle, basketbol ve voleybolda V yaka ile gösterilir." : "Yaka tipini seçtiğinizde önizleme o yakayla gösterilir."}</p>` : ""}
-              </fieldset>
-              ${patternPick}${studioPick}
-              <fieldset class="order-form__section">
-                <legend>Forma önünü tasarla</legend>
-                ${orderUpload("logo-left", "Sol göğüs logosu", "Sol göğüste logo yok", "TR Arma")}
-                ${orderUpload("logo-right", "Sağ göğüs logosu", "Sağ göğüste logo yok")}
-                ${orderUpload("sponsor", "Forma önü reklam", "Forma önünde reklam yok", "", "Ya da reklam yazısı")}
-              </fieldset>
-              <fieldset class="order-form__section">
-                <legend>Forma arkasını tasarla</legend>
-                <label class="order-field"><span>${preview ? "Kulüp ismi" : "Sırt yazısı"}</span><input type="text" name="back-text" maxlength="24" autocomplete="off" placeholder="ÖRN. KULÜP İSMİ" data-uppercase></label>
-                <div class="order-checks">
-                  <label class="order-check"><input type="checkbox" name="has-number" checked data-roster-toggle="number"> Numara var</label>
-                  <label class="order-check"><input type="checkbox" name="has-name" checked data-roster-toggle="name"> İsim var</label>
-                </div>
-                ${textColor}${preview ? `
-                <p class="order-form__hint">Önizlemede “10” ve “OYUNCU” örnek olarak gösterilir; her formaya listedeki isim ve numara yazılır.</p>` : ""}
-              </fieldset>
-              <fieldset class="order-form__section">
-                <legend>İsim, numara ve beden listesi</legend>
-                <p class="order-form__hint">Forma üzerine yazılacak bilgiler. Satır sayısı adet kadar oluşur.</p>
-                <div class="order-roster" data-order-roster></div>
-                <noscript><p class="order-form__hint">Listeyi oluşturmak için tarayıcında JavaScript açık olmalı; dilersen listeyi WhatsApp'tan gönderebilirsin.</p></noscript>
-              </fieldset>
-              <fieldset class="order-form__section" data-order-shorts>
-                <legend>Şort</legend>${preview ? `
-                <div class="order-field" role="radiogroup" aria-label="Şort rengi">
-                  <span>Şort rengi</span>
-                  <div class="order-colors">
-                    <label class="order-color"><input type="radio" name="shorts-color" value="" data-label="Desenle uyumlu" checked><i class="order-color__auto"></i> Desenle uyumlu</label>
-                    ${shortsColors.map(([value, name]) => `<label class="order-color"><input type="radio" name="shorts-color" value="${value}" data-label="${name}"><i style="background:${value}"></i> ${name}</label>`).join("")}
-                  </div>
-                </div>` : ""}
-                <div class="order-checks">
-                  <label class="order-check"><input type="checkbox" name="shorts-logo"${preview ? " checked" : ""}> Sağ paçaya logo ekle</label>
-                  <label class="order-check"><input type="checkbox" name="shorts-number"${preview ? " checked" : ""}> Sol paçaya numara ekle</label>
-                </div>
-              </fieldset>
-              ${goalkeeper}
-              ${libero}
-              <fieldset class="order-form__section">
-                <legend>Sipariş notu</legend>
-                <label class="order-field"><span>Eklemek istedikleriniz <small>(isteğe bağlı)</small></span><textarea name="order-note" rows="3" maxlength="500" placeholder="Teslim tarihi, renk tercihi, özel istekler…"></textarea></label>
-              </fieldset>
-              <div class="order-form__summary">
-                <div class="order-total" aria-live="polite">
-                  <span class="order-total__label">Toplam tutar</span>
-                  <strong class="order-total__value" data-order-total></strong>
-                  <span class="order-total__detail" data-order-total-detail></span>
-                  <span class="order-total__fabric">Kumaş: <strong>Poly Mesh</strong></span>
-                </div>
-                <ul class="order-trust">
-                  <li>Ücretsiz tasarım desteği</li>
-                  <li>Onayın olmadan üretime geçilmez</li>
-                  <li>Onaydan sonra 5–7 iş günü üretim</li>
-                </ul>
-                <p class="order-form__errors" data-order-errors role="alert" hidden></p>
-                <button class="button order-form__submit" type="submit"><span aria-hidden="true">◉</span> Siparişi WhatsApp'a gönder</button>
-                <p class="order-form__hint" data-order-status aria-live="polite">Sipariş mesajı doğrudan WhatsApp sohbetimize gelir. ${custom || studio ? "Tasarım görsellerini ve logoları" : "Logoları"} mesajı gönderdikten sonra sohbete eklemen yeterli. Dosyalar bu siteye yüklenmez.</p>
-                <a class="order-form__prices" href="/teklif/#fiyatlar">Fiyatları ve teslimat koşullarını gör</a>
-              </div>
-            </form>`;
-}
-
-// Forma tasarla sihirbazı: Yaka → Model → Forma düzenleme → Oyuncu bilgileri → Sipariş.
-// Alan adları sipariş formuyla aynıdır; site.js (liste, tutar, WhatsApp) ve forma-onizleme.js
-// (önizleme) aynı formu okur. forma-sihirbaz.js adımları, model kartlarını ve renk paletlerini yönetir.
 // Tasarım aracına yönlendiren bant: hizmet sayfalarında ayrı form yerine tek tasarım alanına gider
 function designCta({ href, title, copy }) {
   return `<section class="download-band design-cta"><div class="container download-band__inner"><div><p class="eyebrow">Online forma tasarımı</p><h2>${escapeHtml(title)}</h2><p>${escapeHtml(copy)}</p></div><a class="button" href="${href}">Formanı Tasarla →</a></div></section>`;
 }
 
-function designWizard() {
-  const steps = ["Yaka Seçimi", "Model Seçimi", "Forma Düzenleme", "Oyuncu Bilgileri", "Sipariş"];
-  const card = (name, value, title, sub, checked, extra = "") =>
-    `<label class="wizard-card"${extra}><input type="radio" name="${name}" value="${value}" data-label="${escapeHtml(title)}"${checked ? " checked" : ""}><span class="wizard-card__icon" aria-hidden="true">${collarIcon(value)}</span><strong>${escapeHtml(title)}</strong>${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</label>`;
-  const nav = (n) => `<div class="wizard__nav">${n > 1 ? `<button type="button" class="button button--ghost wizard__back" data-wizard-back>← Geri</button>` : "<span></span>"}${n < 5 ? `<button type="button" class="button wizard__next" data-wizard-next>Devam Et →</button>` : ""}</div>`;
-  const section = (title, body, attrs = "") => `<details class="wizard-acc"${attrs}><summary>${title}</summary><div class="wizard-acc__body">${body}</div></details>`;
-  const swatchGroup = (name, label, list, first) => `<div class="order-colors" role="radiogroup" aria-label="${label}">${list.map(([value, text], i) => `<label class="order-color"><input type="radio" name="${name}" value="${value}" data-label="${text}"${(first === undefined ? i === 0 : value === first) ? " checked" : ""}><i style="background:${value}"></i> ${text}</label>`).join("")}</div>`;
-  const keeperColors = [["#1f8a4c", "Yeşil"], ["#111111", "Siyah"], ["#5b2a86", "Mor"], ["#ff7a00", "Turuncu"], ["#ffd400", "Sarı"], ["#00a6a6", "Turkuaz"], ["#c8102e", "Kırmızı"], ["#ff4f9a", "Pembe"]];
-  return `<form class="order-form wizard" data-order-form data-wizard data-model="Forma tasarla" data-sport-label="Forma tasarla" data-preview="color" novalidate>
-          <nav class="wizard__tabs" aria-label="Tasarım adımları">${steps.map((s, i) => `<button type="button" class="wizard__tab" data-wizard-go="${i + 1}"${i === 0 ? ' aria-current="step"' : ""}><span>${i + 1}.</span> ${s}</button>`).join("")}</nav>
-          <input type="hidden" name="quantity" value="5" data-order-quantity>
-          <input type="hidden" name="ref-model" value="">
+// Forma tasarla aracı: tek ekran, sipariş ayrı pencerede. Seçim düğmelerini ve siparişi forma-tasarim.js
+// çizer; gizli alanlar önizlemenin (forma-onizleme.js, forma-3d.js) okuduğu seçimlerdir.
+function designTool() {
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const hidden = ["sport", "collar", "scope", "pattern-code", "main-color", "accent-color", "shorts-color", "socks", "text-color", "back-text", "sponsor-text"];
+  const checks = ["logo-left-none", "logo-left-alt", "logo-right-none", "sponsor-none", "has-name", "has-number", "shorts-logo", "shorts-number"];
+  const files = ["logo-left", "logo-right", "sponsor", "design"];
+  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" aria-label="Forma tasarlama aracı" novalidate>
+        <div class="ft-stage" data-preview-stage data-view="takim">
+          <canvas class="ft-canvas" width="1848" height="1888" role="img" aria-label="Seçimlerine göre forma ve şort önizlemesi"></canvas>
+          <p class="ft-status" data-preview-status role="status">Forma hazırlanıyor…</p>
+          <div id="ft-spots"></div>
+          <label class="ft-sport"><span class="sr-only">Branş</span><select id="ft-sport"><option value="futbol">Futbol</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
+          <div class="ft-history"><button type="button" id="ft-undo" aria-label="Geri al" title="Geri al" disabled>${icon("M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-3")}</button><button type="button" id="ft-reset" aria-label="Baştan başla" title="Baştan başla">${icon("M19 12a7 7 0 1 1-2-5M19 3v5h-5")}</button></div>
+          <button type="button" class="ft-3d" data-forma3d-toggle aria-pressed="false" aria-label="3D önizleme" hidden>3D</button>
+          <div class="ft-views" role="group" aria-label="Görünüm"><button type="button" data-view-pick="takim" aria-pressed="true">Takım</button><button type="button" data-view-pick="on" aria-pressed="false">Ön</button><button type="button" data-view-pick="arka" aria-pressed="false">Arka</button></div>
+          <p class="ft-note" data-forma3d-note aria-live="polite" hidden></p>
+          <p class="ft-notice" id="ft-notice" role="status" hidden></p>
+        </div>
+        <div class="ft-side">
+          <div class="ft-panel" id="ft-panel"><noscript><p class="ft-hint">Tasarım aracı için tarayıcında JavaScript açık olmalı. Dilersen <a href="${whatsappUrl("Merhaba, takımımız için forma tasarımı istiyorum.")}">WhatsApp'tan yaz</a>, tasarımı biz hazırlayalım.</p></noscript></div>
+          <div class="ft-tools" id="ft-tools" role="group" aria-label="Tasarım araçları"></div>
+          <div class="ft-bar"><p><strong id="ft-price">${tl(kitPrice)} / adet</strong><small id="ft-product">Forma + şort</small></p><button type="button" class="ft-button" id="ft-open-order">Sipariş ver</button></div>
+        </div>
 
-          <section class="wizard__step" data-step="1" aria-label="Yaka seçimi">
-            <h2 class="wizard__title">Branşını ve yakanı seç</h2>
-            <p class="wizard__lead">Önce branşı, sonra yaka tipini seç. Önizleme bu seçime göre hazırlanır.</p>
-            <div class="wizard-cards wizard-cards--sport" role="radiogroup" aria-label="Branş">
-              ${[["futbol", "Futbol", "Halı saha dahil"], ["basketbol", "Basketbol", "Atlet forma"], ["voleybol", "Voleybol", "Kısa kollu forma"]].map(([v, t, sub], i) => `<label class="wizard-card wizard-card--sport"><input type="radio" name="sport" value="${v}" data-label="${t}" data-order-sport${i === 0 ? " checked" : ""}><strong>${t}</strong><small>${sub}</small></label>`).join("")}
-            </div>
-            <h3 class="wizard__sub">Yaka tipi</h3>
-            <div class="wizard-cards" role="radiogroup" aria-label="Yaka tipi">
-              ${card("collar", "Sıfır yaka", "Sıfır yaka", "Bisiklet yaka", true)}
-              ${card("collar", "V yaka", "V yaka", "", false)}
-              ${card("collar", "Polo yaka", "Polo yaka", "Düğmeli yaka", false, ' data-collar-card="Polo yaka"')}
-            </div>
-            <p class="order-form__hint">Basketbol ve voleybolda önizleme V yaka ile gösterilir; basketbolda polo yaka yoktur.</p>
-            ${nav(1)}
-          </section>
-
-          <section class="wizard__step" data-step="2" aria-label="Model seçimi" hidden>
-            <h2 class="wizard__title">Modelini seç</h2>
-            <p class="wizard__lead">Fiyat 300₺'den başlar · <span data-min-rule>${MIN_SHORT}</span> · Kumaş: Poly Mesh</p>
-            <p class="order-form__hint" data-ref-note hidden></p>
-            <div class="pattern-tabs" role="tablist" aria-label="Model türü">
-              <button type="button" role="tab" data-pattern-mode="color" aria-selected="true">Renkli modeller</button>
-              <button type="button" role="tab" data-pattern-mode="gallery" aria-selected="false">Hazır desenler</button>
-              <button type="button" role="tab" data-pattern-mode="upload" aria-selected="false">Kendi desenim</button>
-            </div>
-            <input type="hidden" name="pattern-mode" value="color">
-            <input type="hidden" name="main-color" value="#14254f" data-label="Lacivert">
-            <input type="hidden" name="accent-color" value="#d4af37" data-label="Gold">
-            <div data-mode-panel="color">
-              <p class="order-form__hint">Renkli modellerde ana rengi ve desen rengini bir sonraki adımda istediğin gibi değiştirebilirsin.</p>
-              <div class="wizard-models" data-color-models role="radiogroup" aria-label="Renkli modeller"></div>
-            </div>
-            <div data-mode-panel="gallery" hidden>
-              <p class="order-form__hint">Hazır desenler tasarımcılarımızın hazırladığı sabit renkli desenlerdir.</p>
-              <div class="reel" data-pattern-reel data-patterns="${escapeHtml(JSON.stringify(previewPatterns))}">
-                <span class="reel__label">Hazır desenler</span>
-                <div class="reel__row">
-                  <button type="button" class="reel__nav" data-reel-prev aria-label="Önceki desenler">‹</button>
-                  <div class="reel__track" data-reel-track role="listbox" aria-label="Desenler"></div>
-                  <button type="button" class="reel__nav" data-reel-next aria-label="Sonraki desenler">›</button>
+        <dialog class="ft-order" id="ft-order" aria-labelledby="ft-order-title">
+          <div class="ft-order__box">
+            <div class="ft-order__head"><button type="button" class="ft-back" id="ft-back" aria-label="Tasarıma dön">${icon("m15 5-7 7 7 7")}</button><h2 id="ft-order-title" tabindex="-1">Siparişin</h2></div>
+            <div class="ft-order__scroll" id="ft-order-scroll">
+              <div id="ft-order-form">
+                <div class="ft-summary"><canvas id="ft-summary-image" width="560" height="560" role="img" aria-label="Tasarımın"></canvas><div><strong id="ft-summary-model"></strong><p id="ft-summary-detail"></p><div class="ft-summary__actions"><button type="button" class="ft-link" id="ft-edit">Düzenle</button><button type="button" class="ft-link" id="ft-save-image">Görseli kaydet</button></div></div></div>
+                <h3>Kaç adet?</h3>
+                <div id="ft-counts"></div>
+                <p class="ft-issue" id="ft-issue" role="status" hidden></p>
+                <h3>İsim, numara ve bedenler</h3>
+                <div class="ft-switch" role="group" aria-label="Oyuncu listesi"><button type="button" data-roster="later" aria-pressed="true">Sonra gönderirim</button><button type="button" data-roster="now" aria-pressed="false">Şimdi yazayım</button></div>
+                <p class="ft-hint" id="ft-roster-later">Siparişini şimdi gönder, listeyi WhatsApp'tan yaz. Liste gelmeden üretime geçilmez.</p>
+                <div id="ft-roster-box" hidden>
+                  <label class="ft-label" for="ft-roster">Her satıra bir oyuncu yaz. Sıra önemli değil.</label>
+                  <textarea id="ft-roster" rows="6" spellcheck="false" autocomplete="off" placeholder="10 Mehmet L&#10;7 Can M&#10;1 Emre XL kaleci"></textarea>
+                  <p class="ft-hint" id="ft-roster-mixed" hidden>Yalnızca üst forma alacak oyuncunun satırına “şortsuz” yaz.</p>
+                  <p class="ft-roster-status" id="ft-roster-status" role="status"></p>
+                  <ul class="ft-roster" id="ft-roster-list"></ul>
+                  <a class="ft-link" href="/beden-tablosu/" target="_blank" rel="noopener">Beden tablosu</a>
                 </div>
-                <p class="reel__meta"><strong data-reel-name>${escapeHtml(previewPatterns[0].code)}</strong><span data-reel-page></span></p>
+                <label class="ft-label" for="ft-note">Sipariş notu <small>(isteğe bağlı)</small></label>
+                <textarea id="ft-note" rows="2" maxlength="500" placeholder="Teslim tarihi, özel istek…"></textarea>
+                <p class="ft-hint">Ücretsiz tasarım desteği. Onayın olmadan üretime geçilmez. Onaydan sonra 5–7 iş günü üretim. Ödeme: Havale / EFT. Kumaş: Poly Mesh. <a href="/teklif/#fiyatlar" target="_blank" rel="noopener">Fiyat ve teslimat koşulları</a></p>
+                <p class="ft-hint">Gönderdiğinde logoların ve tasarım görselin 180 gün saklanır, sonra silinir; yalnızca sipariş bağlantısını bilen açabilir. Oyuncu listesi siteye kaydedilmez, WhatsApp mesajında kalır. <a href="/kvkk-ve-gizlilik/" target="_blank" rel="noopener">Gizlilik notu</a></p>
               </div>
+              <div class="ft-result" id="ft-result" hidden><div id="ft-result-content"></div><button type="button" class="ft-link" id="ft-result-back">Siparişi düzenle</button></div>
             </div>
-            <input type="hidden" name="pattern-code" value="FK-R-01">
-            <div class="order-upload" data-mode-panel="upload" hidden>
-              <label class="order-upload__field"><span>Desen veya tasarım görselleri <small>(en fazla 5 dosya)</small></span><input type="file" name="design" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" data-design-input></label>
-              <ul class="order-design-list" data-design-preview hidden></ul>
-              <p class="order-form__hint">İlk görsel önizlemede formaya uygulanır. Desen yükleyene kadar forma beyaz görünür.</p>
-            </div>
-            <p class="order-form__errors" data-step-errors role="alert" hidden></p>
-            ${nav(2)}
-          </section>
+            <div class="ft-bar" id="ft-order-bar"><p aria-live="polite"><strong id="ft-total"></strong><small id="ft-total-detail"></small></p><button type="button" class="ft-button" id="ft-send">WhatsApp'tan gönder</button></div>
+          </div>
+        </dialog>
 
-          <section class="wizard__step wizard__edit" data-step="3" aria-label="Forma düzenleme" hidden>
-            <div class="wizard__preview">
-              ${previewStage({ three: true })}
-              <div class="wizard__views" role="tablist" aria-label="Görünüm">
-                <button type="button" role="tab" data-view="takim" aria-selected="true">Takım</button>
-                <button type="button" role="tab" data-view="on" aria-selected="false">Ön</button>
-                <button type="button" role="tab" data-view="arka" aria-selected="false">Arka</button>
-              </div>
-              <div class="forma3d" data-forma3d hidden>
-                <div class="forma3d__controls" data-forma3d-controls>
-                  <button type="button" data-forma3d-turn="-1" aria-label="Sola döndür">↺</button>
-                  <button type="button" data-forma3d-turn="1" aria-label="Sağa döndür">↻</button>
-                  <button type="button" data-forma3d-reset>Sıfırla</button>
-                  <select data-forma3d-collar aria-label="Yaka tipi">${["Sıfır yaka", "V yaka", "Polo yaka"].map((c) => `<option value="${c}">${c}</option>`).join("")}</select>
-                </div>
-                <p class="forma3d__note" data-forma3d-note aria-live="polite"></p>
-              </div>
-            </div>
-            <div class="wizard__panel">
-              <h2 class="wizard__title">Formanı düzenle</h2>
-              ${section("Ana renk", `<div data-palette="main-color"></div>`, ' data-color-only data-focus="takim" open')}
-              ${section("Desen rengi", `<div data-palette="accent-color"></div>`, ' data-color-only data-focus="takim"')}
-              <p class="order-form__hint wizard__fixed-note" data-gallery-note hidden>Hazır desenlerin renkleri sabittir. Renkleri değiştirmek için 2. adımda <strong>Renkli modeller</strong>den seç.</p>
-              ${section("Ürün ve şort", `${orderSelect("scope", "Ürün", [["ust", "Tek üst forma"], ["takim", "Forma + şort"], ["komple", "Forma + şort + çorap"]]).replace('value="takim"', 'value="takim" selected')}
-                <p class="order-form__hint" data-min-rule>${MIN_SHORT}</p>
-                <div data-order-shorts>
-                  <div class="order-field" role="radiogroup" aria-label="Şort rengi">
-                    <span>Şort rengi</span>
-                    <div class="order-colors">
-                      <label class="order-color"><input type="radio" name="shorts-color" value="" data-label="Formayla uyumlu" checked><i class="order-color__auto"></i> Formayla uyumlu</label>
-                      ${shortsColors.map(([value, name]) => `<label class="order-color"><input type="radio" name="shorts-color" value="${value}" data-label="${name}"><i style="background:${value}"></i> ${name}</label>`).join("")}
-                    </div>
-                  </div>
-                  <div class="order-checks">
-                    <label class="order-check"><input type="checkbox" name="shorts-logo" checked> Sağ paçaya logo ekle</label>
-                    <label class="order-check"><input type="checkbox" name="shorts-number" checked> Sol paçaya numara ekle</label>
-                  </div>
-                </div>`, ' data-focus="on"')}
-              ${section("Çorap", `<label class="order-check wizard-switch"><input type="checkbox" name="socks-on" data-socks-toggle> Çorap istiyorum <small>(+50₺)</small></label>
-                <div data-socks-colors hidden><div class="order-colors" role="radiogroup" aria-label="Çorap rengi">${[["yok", "Yok", "transparent"], ["siyah", "Siyah", "#111111"], ["beyaz", "Beyaz", "#ffffff"], ["mavi", "Mavi", "#1f4fbf"], ["kirmizi", "Kırmızı", "#c8102e"], ["yesil", "Yeşil", "#1f8a4c"]].map(([v, t, c]) => `<label class="order-color"><input type="radio" name="socks" value="${v}" data-label="${t}"${v === "yok" ? " checked" : ""}><i style="background:${c}"></i> ${t}</label>`).join("")}</div></div>`, ' data-focus="takim"')}
-              ${section("Kumaş", `<div class="wizard-fabric"><strong>Poly Mesh</strong><p>Tüm formalarımız piyasadaki en kaliteli forma kumaşlarından Poly Mesh ile üretilir. Nefes alır, hafiftir ve süblimasyon baskıda renkler canlı kalır. Fiyat farkı yoktur.</p></div>`)}
-              ${section("Göğüs logoları", `${orderUpload("logo-left", "Sol göğüs logosu", "Sol göğüste logo yok", "TR Arma")}
-                ${orderUpload("logo-right", "Sağ göğüs logosu", "Sağ göğüste logo yok")}`, ' data-focus="on"')}
-              ${section("Sponsor", orderUpload("sponsor", "Forma önü reklam", "Forma önünde reklam yok", "", "Ya da reklam yazısı"), ' data-focus="on"')}
-              ${section("Sırt yazısı ve numara", `<label class="order-field"><span>Kulüp ismi</span><input type="text" name="back-text" maxlength="24" autocomplete="off" placeholder="ÖRN. KULÜP İSMİ" data-uppercase></label>
-                <div class="order-checks">
-                  <label class="order-check"><input type="checkbox" name="has-number" checked data-roster-toggle="number"> Numara var</label>
-                  <label class="order-check"><input type="checkbox" name="has-name" checked data-roster-toggle="name"> İsim var</label>
-                </div>
-                <div class="order-field" role="radiogroup" aria-label="Yazı ve numara rengi">
-                  <span>Yazı ve numara rengi</span>
-                  ${swatchGroup("text-color", "Yazı ve numara rengi", [["#ffffff", "Beyaz"], ["#111111", "Siyah"], ...textColors])}
-                </div>
-                <p class="order-form__hint">Önizlemede “10” ve “OYUNCU” örnek olarak gösterilir; her formaya oyuncu listesindeki isim ve numara yazılır.</p>`, ' data-focus="arka"')}
-              ${section("Kaleci forması", `<p class="order-form__hint">Kaleciyi 4. adımda oyuncu listesinde işaretle. Kaleci forması uzun kollu hazırlanır, kaleci başına +50₺.</p>
-                <div class="order-field"><span>Kaleci forması rengi</span>${swatchGroup("keeper-color", "Kaleci forması rengi", keeperColors)}</div>`, ' data-sport-only="futbol" data-focus="takim"')}
-              <p class="order-form__errors" data-step-errors role="alert" hidden></p>
-              ${nav(3)}
-            </div>
-          </section>
-
-          <section class="wizard__step" data-step="4" aria-label="Oyuncu bilgileri" hidden>
-            <div class="wizard__players">
-              <div>
-                <h2 class="wizard__title">Oyuncu bilgileri</h2>
-                <p class="wizard__lead">Her oyuncu için isim, numara ve beden gir. Kaleci, şort ve çorap oyuncu bazında seçilir; aynı siparişte setli ve yalnızca üst forma alan oyuncular birlikte olabilir.</p>
-                <div class="order-roster wizard-roster" data-order-roster></div>
-                <div class="wizard-roster__foot">
-                  <p class="wizard-roster__count" data-roster-count></p>
-                  <button type="button" class="button wizard-roster__add" data-roster-add>+ Oyuncu ekle</button>
-                </div>
-                <fieldset class="wizard-extras">
-                  <legend>Ek ürünler <small>(isteğe bağlı)</small></legend>
-                  <label class="order-field"><span>Ek tek şort <small>(adet, +150₺)</small></span><input type="number" name="extra-shorts" min="0" max="${COMMERCE.maxQty}" step="1" value="0" inputmode="numeric"></label>
-                  <label class="order-field"><span>Ek çorap <small>(çift, +50₺)</small></span><input type="number" name="extra-socks" min="0" max="${COMMERCE.maxSocks}" step="1" value="0" inputmode="numeric"></label>
-                  <p class="order-form__hint">Listedeki oyunculara ek olarak hazırlanır. Ek şortların bedenlerini sipariş notuna yaz.</p>
-                </fieldset>
-              </div>
-              <aside class="wizard-side">
-                <h3>Sipariş özeti</h3>
-                <div class="order-total" aria-live="polite">
-                  <span class="order-total__label">Toplam tutar</span>
-                  <strong class="order-total__value" data-order-total></strong>
-                  <span class="order-total__detail" data-order-total-detail></span>
-                  <span class="order-total__fabric">Kumaş: <strong>Poly Mesh</strong></span>
-                </div>
-                <p class="order-form__errors" data-step-errors role="alert" hidden></p>
-                <button type="button" class="button wizard__next" data-wizard-next>Siparişi tamamla →</button>
-              </aside>
-            </div>
-            ${nav(4)}
-          </section>
-
-          <section class="wizard__step" data-step="5" aria-label="Sipariş" hidden>
-            <h2 class="wizard__title">Sipariş özeti</h2>
-            <p class="wizard__lead">Siparişi gönderdiğinde logoların ve tasarım görselin bir sipariş koduyla kaydedilir; özet ve dosya bağlantısı WhatsApp mesajına eklenir.</p>
-            <div class="wizard-review" data-wizard-review></div>
-            <label class="order-field"><span>Sipariş notu <small>(isteğe bağlı)</small></span><textarea name="order-note" rows="3" maxlength="500" placeholder="Teslim tarihi, özel istekler…"></textarea></label>
-            <div class="order-form__summary">
-              <ul class="order-trust">
-                <li>Ücretsiz tasarım desteği</li>
-                <li>Onayın olmadan üretime geçilmez</li>
-                <li>Onaydan sonra 5–7 iş günü üretim</li>
-                <li>Ödeme: Havale / EFT</li>
-              </ul>
-              <p class="order-form__errors" data-order-errors role="alert" hidden></p>
-              <div class="wizard__actions">
-                <button type="button" class="button button--ghost" data-wizard-download><span aria-hidden="true">↓</span> Tasarımı indir</button>
-                <button class="button order-form__submit" type="submit"><span aria-hidden="true">◉</span> Siparişi WhatsApp'tan gönder</button>
-              </div>
-              <p class="order-form__hint" data-order-status aria-live="polite">Gönderdiğinde logoların ve tasarım görselin 180 gün saklanır, sonra silinir; yalnızca sipariş bağlantısını bilen açabilir. Oyuncu listesi siteye kaydedilmez, WhatsApp mesajında kalır. <a href="/kvkk-ve-gizlilik/">Gizlilik notu</a></p>
-              <a class="order-form__prices" href="/teklif/#fiyatlar">Fiyatları ve teslimat koşullarını gör</a>
-            </div>
-            ${nav(5)}
-          </section>
-        </form>`;
-}
-
-// Yaka kartı ikonları (sade çizgi)
-function collarIcon(value) {
-  const neck = {
-    "Sıfır yaka": '<path d="M24 10c3 5 13 5 16 0"/>',
-    "V yaka": '<path d="M24 10l8 10 8-10"/>',
-    "Polo yaka": '<path d="M24 10l8 8 8-8M24 10l-3 7 7 3M40 10l3 7-7 3M32 18v10"/>',
-  }[value] || "";
-  return `<svg viewBox="0 0 64 56" width="64" height="56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M24 10L12 14 4 26l8 5 4-5v26h32V26l4 5 8-5-8-12-12-4"/>${neck}</svg>`;
+        <div hidden>${hidden.map((name) => `<input type="hidden" name="${name}">`).join("")}${checks.map((name) => `<input type="checkbox" name="${name}" tabindex="-1">`).join("")}${files.map((name) => `<input type="file" name="${name}" tabindex="-1"${name === "design" ? " multiple" : ""}>`).join("")}</div>
+      </form>`;
 }
 
 for (const model of models) {
@@ -1527,7 +1192,7 @@ const servicePages = [
     eyebrow: "Forma + şort",
     heading: "Forma şort takımı yaptırma: üst ve alt aynı takım dilinde.",
     copy: "Deseni seç; logonu, kulüp ismini ve yaka tipini forma tasarla aracında forma ve şort üzerinde anında gör, siparişini oluştur.",
-    designLink: { href: "/forma-tasarla/", title: "Forma ve şortu birlikte tasarla.", copy: "Desenini seç, şort rengini ve paça logo-numarasını belirle; forma ve şortu aynı önizlemede gör, siparişini 5 adımda tamamla." },
+    designLink: { href: "/forma-tasarla/", title: "Forma ve şortu birlikte tasarla.", copy: "Desenini seç, şort rengini ve paça logo-numarasını belirle; forma ve şortu aynı önizlemede gör, siparişini aynı sayfada tamamla." },
     image: { src: "/assets/models/fk-007.webp", alt: "FK-007 özel forma ve şort takımı", width: 1000, height: 1250 },
     cards: [
       ["Tek tasarım dili", "Forma ve şort renklerini birbiriyle uyumlu ele al."],
@@ -1550,13 +1215,12 @@ const servicePages = [
     eyebrow: "Online forma tasarımı",
     heading: "Forma tasarla: takımının formasını anında gör.",
     copy: "Deseni seç, branşı ve yaka tipini belirle; logonu, sponsorunu, kulüp ismini ve numaranı forma ve şort üzerinde canlı önizle. Beğendiğin tasarımı aynı sayfada siparişe çevir.",
-    previewForm: true,
-    wizard: true,
+    designTool: true,
     image: { src: "/assets/models/fk-007.webp", alt: "Forma tasarla aracıyla hazırlanan forma ve şort", width: 1000, height: 1250 },
     cards: [
       ["Deseni seç", "Branşa göre desen galerisinden takımına uygun modeli bul."],
       ["Takım kimliği", "Logo, sponsor, kulüp ismi ve numarayı formanın üzerinde gör."],
-      ["Adet ve beden", "Oyuncu listesini ve beden dağılımını aynı formda tamamla."],
+      ["Adet ve beden", "Adetleri gir; oyuncu listesini hemen yaz ya da sonra gönder."],
       ["Tasarım onayı", "Son görsel onaylanmadan üretime geçilmez."],
     ],
     // Tasarım rehberi: cevaplar HTML'dir (liste içerir); yapısal veriye düz metin olarak girer
@@ -1564,44 +1228,33 @@ const servicePages = [
       title: "Kısa Sorulara",
       accent: "Formanı Nasıl Tasarlarsın?",
       items: [
-        ["Tasarım bölümü nasıl çalışır?", `<p>Forma Kutusu’nun online tasarım alanında forma oluşturma işlemi 5 kolay adımda tamamlanır.</p><ul>
-          <li><strong>Branş ve Yaka Seçimi:</strong> Spor branşı ve forma yaka tipi belirlenir.</li>
-          <li><strong>Takımını Yansıtan Forma Modeli:</strong> Sizin için hazırladığımız hazır modeller, renklerini ve desenlerini özelleştirebileceğiniz şablonlar veya takımınıza özel oluşturduğunuz kendi tasarımlarınız arasından seçim yapılır.</li>
-          <li><strong>Forma Kişiselleştirme:</strong> Formanın renkleri, desenleri, takım logosu, sponsor alanları ve diğer detayları tercihlere göre özelleştirilir.</li>
-          <li><strong>Oyuncu Bilgileri:</strong> Oyuncu isimleri, forma numaraları, bedenleri ve diğer tercihler belirlenir.</li>
-          <li><strong>Sipariş Özeti:</strong> Tasarım ve oyuncu bilgileri kontrol edilerek sipariş detayları WhatsApp üzerinden iletilebilir.</li></ul>`],
-        ["Formanı nasıl tasarlarsın?", `<p>Öncelikle spor branşı ve yaka tipi seçilir. Ardından forma modeli belirlenerek tasarım kişiselleştirilebilir.</p>`],
-        ["Model seçimindeki seçenekler ne anlama gelir?", `<ul>
-          <li><strong>Renkli Modeller:</strong> Düz zeminli, sade ve geometrik desenlerden oluşan, renkleri kişiselleştirilebilen forma modelleridir.</li>
-          <li><strong>Hazır Desenler:</strong> Daha hareketli, detaylı ve tasarım odaklı hazır desen seçenekleridir.</li>
-          <li><strong>Kendi Desenim:</strong> Takıma özel hazırlanan desen veya tasarım görsellerinin yüklenebildiği alandır. En fazla 5 dosya yüklenebilir.</li></ul>`],
-        ["Forma nasıl düzenlenir?", `<p>Forma düzenleme bölümünde seçilen model, takımın tercihlerine göre kişiselleştirilir. Tasarım alanında aşağıdaki düzenlemeler yapılabilir:</p><ul>
-          <li><strong>Ana Renk:</strong> Formanın temel rengi belirlenir.</li>
-          <li><strong>Desen Rengi:</strong> Model üzerindeki desenlerin renkleri değiştirilir.</li>
-          <li><strong>Şort:</strong> Şort tasarımı ve renkleri düzenlenir.</li>
-          <li><strong>Çorap:</strong> Formaya uygun çorap seçimi yapılır.</li>
-          <li><strong>Kumaş:</strong> Kumaş seçenekleri görüntülenir.</li>
-          <li><strong>Göğüs Logoları:</strong> Takım arması ve diğer göğüs logoları yüklenir.</li>
-          <li><strong>Sponsor:</strong> Sponsor görselleri eklenir.</li>
-          <li><strong>Sırt Yazısı ve Numara:</strong> Sırt yazısı ve numara detayları özelleştirilir.</li>
-          <li><strong>Kaleci Forması:</strong> Kaleci forması seçenekleri düzenlenir.</li></ul>
-          <p>Yapılan değişiklikler Takım, Ön ve Arka görünümlerinden kontrol edilebilir. Tasarım görseli ayrıca indirilebilir.</p>`],
-        ["Oyuncu bilgileri nasıl eklenir?", `<p>Oyuncu bilgileri bölümünde, takımdaki her oyuncunun forma detayları ayrı ayrı belirlenir. Bu alanda aşağıdaki işlemler yapılabilir:</p><ul>
-          <li><strong>Sırt İsmi:</strong> Oyuncunun formasında yer alacak isim girilir.</li>
-          <li><strong>Sırt Numarası:</strong> Oyuncuya özel forma numarası belirlenir.</li>
-          <li><strong>Kaleci:</strong> Kaleci olan oyuncular işaretlenir.</li>
-          <li><strong>Beden:</strong> Her oyuncunun forma bedeni seçilir.</li>
-          <li><strong>Şort:</strong> Oyuncu bazında şort tercihi belirlenir.</li>
-          <li><strong>Çorap:</strong> Oyuncu bazında çorap tercihi yapılır.</li></ul>
-          <p>Oyuncu Ekle seçeneğiyle listeye yeni oyuncular eklenebilir, Sil seçeneğiyle oyuncular listeden çıkarılabilir. Girilen bilgiler doğrultusunda toplam oyuncu ve kaleci sayısı görüntülenir. Sipariş özeti alanında ise toplam tutar takip edilebilir.</p>`],
-        ["Sipariş nasıl tamamlanır?", `<p>Sipariş bölümünde hazırlanan forma tasarımı, oyuncu bilgileri ve sipariş detayları son kez kontrol edilir. Bu alanda aşağıdaki işlemler yapılabilir:</p><ul>
-          <li><strong>Oyuncu Listesi:</strong> Oyuncu isimleri, sırt numaraları, bedenleri, kaleci, şort ve çorap tercihleri görüntülenir.</li>
-          <li><strong>Sipariş Detayları:</strong> Seçilen branş, model, yaka tipi, kumaş, logo, sponsor ve diğer tasarım özellikleri özetlenir.</li>
-          <li><strong>Toplam Tutar:</strong> Forma adedi ve seçilen ürünlere göre hesaplanan toplam tutar görüntülenir.</li>
-          <li><strong>Sipariş Notu:</strong> Teslim tarihi talepleri ve özel istekler belirtilebilir.</li>
-          <li><strong>Tasarımı İndir:</strong> Hazırlanan forma tasarımının görseli indirilebilir.</li>
-          <li><strong>Siparişi WhatsApp'tan Gönder:</strong> Sipariş bilgileri WhatsApp üzerinden Forma Kutusu ekibine iletilir.</li></ul>
-          <p>Sipariş gönderildiğinde yüklenen logolar ve tasarım görseli bir sipariş koduyla kaydedilir, bağlantısı WhatsApp mesajına eklenir. Sipariş detayları ekip tarafından değerlendirilerek süreç devam ettirilir.</p>`],
+        ["Tasarım aracı nasıl çalışır?", `<p>Forma tasarla aracında forma hep karşındadır; her seçimin anında üzerinde görünür. Zorunlu adım yoktur, istediğin bölümden başlayabilirsin.</p><ul>
+          <li><strong>Desen:</strong> Branşını seç, sonra formanın desenini belirle.</li>
+          <li><strong>Renk, Yaka, Logo, Yazı ve Şort:</strong> Formayı takımına göre kişiselleştir.</li>
+          <li><strong>Sipariş ver:</strong> Adetleri gir, tasarımını WhatsApp üzerinden gönder.</li></ul>
+          <p>Yarım kalan tasarımın aynı cihazda saklanır; yüklediğin dosyaları geri döndüğünde yeniden eklemen gerekir.</p>`],
+        ["Desen seçenekleri ne anlama gelir?", `<ul>
+          <li><strong>Renkli:</strong> Ana rengini ve desen rengini istediğin gibi değiştirebileceğin sade ve geometrik desenlerdir.</li>
+          <li><strong>Hazır desen:</strong> Daha hareketli ve detaylı, sabit renkli desenlerdir. Başka renkte istersen sipariş notuna yazabilirsin.</li>
+          <li><strong>Kendi desenim:</strong> Takımına özel desen veya tasarım görsellerini yükleyebildiğin bölümdür. En fazla 5 dosya yüklenebilir.</li></ul>`],
+        ["Formayı nasıl kişiselleştiririm?", `<ul>
+          <li><strong>Renk:</strong> Formanın ana rengini ve desen rengini seç; listede yoksa kendi rengini belirle.</li>
+          <li><strong>Yaka:</strong> Futbol formasında sıfır yaka, V yaka veya polo yaka seç.</li>
+          <li><strong>Logo:</strong> Göğüs logolarını, Türk bayrağını ve forma önü reklamını ekle. Logo dosyan yoksa reklamı yazı olarak girebilirsin.</li>
+          <li><strong>Yazı:</strong> Sırttaki takım adını, yazı rengini, oyuncu ismi ve numara olup olmayacağını belirle.</li>
+          <li><strong>Şort:</strong> Tek üst, şortlu veya çoraplı set seç; şort ve çorap rengini belirle.</li></ul>
+          <p>Formaya Takım, Ön ve Arka görünümlerinden bakabilir, futbol formasını 3D olarak döndürebilirsin. Boş bıraktığın logo ve yazılar formaya eklenmez.</p>`],
+        ["Oyuncu listesi nasıl eklenir?", `<p>Sipariş ekranında iki seçenek var: listeyi sonra WhatsApp'tan göndermek ya da hemen yazmak. Yazarken her satıra bir oyuncu gir; numara, isim ve bedenin sırası önemli değildir.</p><ul>
+          <li><strong>Örnek:</strong> 10 Mehmet L</li>
+          <li><strong>Kaleci:</strong> Satırın sonuna “kaleci” yaz; kaleci forması uzun kollu hazırlanır, adet başına 50₺ eklenir.</li>
+          <li><strong>Eksik bilgi:</strong> Bedeni yazılmayan veya numarası tekrar eden oyuncular listede işaretlenir.</li></ul>
+          <p>İsim, numara ve bedenler tamamlanmadan üretime geçilmez.</p>`],
+        ["Sipariş nasıl tamamlanır?", `<ul>
+          <li><strong>Adet:</strong> Ürün adetlerini gir. Aynı siparişte tek üst, set, tek şort ve ek çorap birlikte olabilir.</li>
+          <li><strong>Toplam tutar:</strong> Adetlere göre anında hesaplanır; en az adet kuralı eksikse ne kadar eklemen gerektiği yazar.</li>
+          <li><strong>Sipariş notu:</strong> Teslim tarihi ve özel isteklerini yaz.</li>
+          <li><strong>WhatsApp'tan gönder:</strong> Sipariş bilgilerin hazır mesaj olarak açılır; gönderince ekibimize ulaşır.</li></ul>
+          <p>Yüklediğin logolar ve tasarım görseli bir sipariş koduyla kaydedilir, bağlantısı WhatsApp mesajına eklenir. Tasarımı onaylamadan üretime geçilmez.</p>`],
       ],
     },
     models,
@@ -1780,21 +1433,19 @@ for (const service of servicePages) {
     faqSchema(service.guideFaq ? service.guideFaq.items.map(([q, a]) => [q, plainText(a)]) : service.faq),
   ];
 
-  if (service.wizard) {
+  if (service.designTool) {
     writePage(service.route, {
       title: service.title,
       description: service.description,
-      pageClass: "service-page",
-      scripts: ["/assets/js/forma-modeller.js?v=20261030b", "/assets/js/forma-onizleme.js?v=20261107a", "/assets/js/forma-sihirbaz.js?v=20261224a", "/assets/js/forma-3d.js?v=20261107a"],
+      pageClass: "service-page design-page",
+      styles: [assetUrl("assets/css/forma-tasarim.css")],
+      scripts: ["forma-modeller", "forma-tasarim", "forma-onizleme", "forma-3d"].map((name) => assetUrl(`assets/js/${name}.js`)),
       schemas,
       body: `
+      ${designTool()}
       ${breadcrumbs(crumbs)}
       ${innerHero({ eyebrow: service.eyebrow, title: service.heading, copy: service.copy })}
-      <section class="custom-order-section"><div class="container">
-        ${designWizard()}
-      </div></section>
-      ${guideFaqSection(service.guideFaq)}
-      ${finalCta()}`,
+      ${guideFaqSection(service.guideFaq)}`,
     });
     continue;
   }

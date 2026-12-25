@@ -1,9 +1,10 @@
 /*
   Forma Kutusu – 2.5D forma önizlemesi
-  Sipariş formundaki desen, yaka, logo, sırt yazısı ve şort seçimlerini boş bir forma + şort
+  Tasarım formundaki desen, yaka, logo, sırt yazısı ve şort seçimlerini boş bir forma + şort
   render'ı (mockup) üzerine kumaşın ışık ve kırışıklarıyla birlikte uygular.
-  Formun data-preview değeri: "gallery" (hazır desenler) ya da "upload" (müşterinin deseni).
-  Dosyalar yalnızca tarayıcıda işlenir; hiçbir yere yüklenmez.
+  Formun data-preview değeri: "color" (renkleri değişen modeller), "gallery" (hazır desenler) ya da
+  "upload" (müşterinin deseni). Alanları forma-tasarim.js doldurur ve "design-change" olayıyla haber
+  verir. Dosyalar burada yalnızca tarayıcıda işlenir; hiçbir yere yüklenmez.
 */
 (() => {
   "use strict";
@@ -12,17 +13,14 @@
   const form = document.querySelector("[data-order-form][data-preview]");
   if (!stage || !form) return;
 
-  // Desen kaynağı: "gallery" (hazır desenler) ya da "upload" (müşterinin deseni). Tasarım
-  // stüdyosunda sekmeyle değişir, bu yüzden her seferinde formdan okunur.
   const mode = () => form.dataset.preview;
-  // Forma tasarla sihirbazı: "color" modunda desen, renkleri değiştirilebilen bir modelden çizilir
-  const wizard = form.hasAttribute("data-wizard");
   const FM = window.FormaModeller;
   const ASSETS = "/assets/onizleme/";
   const view = stage.querySelector("canvas");
   const ctx = view.getContext("2d");
   const status = stage.querySelector("[data-preview-status]");
-  const say = (text) => { if (status) status.textContent = text; };
+  // Yalnızca bir şey yüklenirken ya da yüklenemezse görünür
+  const say = (text = "") => { status.textContent = text; status.hidden = !text; };
 
   // Mockup çerçevesi 1848 × 1888. Küçük ekranlarda ve az bellekli cihazlarda daha düşük
   // çözünürlükte çalışılır; tüm ölçüler bu çerçeveye göre ölçeklenir.
@@ -515,7 +513,7 @@
     if (!MOCKUPS[type]) type = "Sıfır yaka";
     state.wantCollar = type;
     if (state.collar === type) return;
-    if (!analyses[type]) { say("Model hazırlanıyor…"); await prepare(type); }
+    if (!analyses[type]) await prepare(type);
     if (state.wantCollar !== type) return;
     state.analysis = analyses[type]; state.collar = type; state.sceneKey = "";
     state.cfg = MOCKUPS[type]; state.P = layoutFor(MOCKUPS[type]);
@@ -542,10 +540,11 @@
   const texBack = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const texShorts = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const gar = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const textColor = () => (form.querySelector('input[name="text-color"]:checked')?.value) || "#ffffff";
+  const textColor = () => val("text-color") || "#ffffff";
 
-  // Stüdyo zemini: açık gri tonlarında geçiş; ortada yumuşak ışık, altta hafif koyulaşan zemin
-  function drawScene(c, shadows) {
+  // Stüdyo zemini: açık gri tonlarında geçiş; ortada yumuşak ışık, altta hafif koyulaşan zemin.
+  // Ekranda zemini CSS verir (tuval şeffaftır), kaydedilen görselde buradan çizilir.
+  function drawBackdrop(c) {
     const bg = c.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#f3f4f6"); bg.addColorStop(0.62, "#e2e4e8"); bg.addColorStop(0.8, "#d3d6db"); bg.addColorStop(1, "#c4c8ce");
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
@@ -555,6 +554,8 @@
     const edge = c.createRadialGradient(W / 2, H / 2, W * 0.45, W / 2, H / 2, W * 0.8);
     edge.addColorStop(0, "rgba(90,96,106,0)"); edge.addColorStop(1, "rgba(90,96,106,.22)");
     c.fillStyle = edge; c.fillRect(0, 0, W, H);
+  }
+  function drawShadows(c, shadows) {
     for (const [x, y, rx, s] of shadows) {
       const gr = c.createRadialGradient(x, y, 0, x, y, rx);
       gr.addColorStop(0, `rgba(30,34,40,${0.5 * s})`); gr.addColorStop(1, "rgba(30,34,40,0)");
@@ -580,7 +581,7 @@
     g.filter = "none"; gb.filter = "none";
     // Şort ayrı katmanda düz renk: kavisli etekte şort dikdörtgeni formanın alt kısmını kesiyordu
     const gs = texShorts.getContext("2d", { willReadFrequently: true });
-    gs.fillStyle = form.querySelector('input[name="shorts-color"]:checked')?.value || `rgb(${solid.join(",")})`; gs.fillRect(0, 0, W, H);
+    gs.fillStyle = val("shorts-color") || `rgb(${solid.join(",")})`; gs.fillRect(0, 0, W, H);
 
     const P = state.P;
     // Sol/sağ giyen kişiye göredir (forma üretimindeki gibi): sol göğüs = görselde sağ, arma yeri
@@ -620,10 +621,11 @@
       textInBox(g, sponsorText, "FIBA", box, sizeInBox(g, sponsorText, "FIBA", box), textColor());
     } else if (sponsor) drawInBox(g, sponsor, P.sponsor);
     const color = textColor();
-    const club = (val("back-text").trim() || "KULÜP İSMİ").toLocaleUpperCase("tr-TR");
-    const player = isOn("has-name") || !el("has-name") ? "OYUNCU" : "";
-    const num = isOn("has-number") || !el("has-number") ? "10" : "";
-    const nameSize = Math.min(sizeInBox(g, club, "FIBA", P.club), sizeInBox(g, player || club, "FIBA", P.player));
+    // Takım adı boşken yeri tasarım sırasında örnek yazıyla gösterilir; siparişe giden görselde boş kalır
+    const club = (val("back-text").trim() || ("final" in form.dataset ? "" : "KULÜP İSMİ")).toLocaleUpperCase("tr-TR");
+    const player = isOn("has-name") ? "OYUNCU" : "";
+    const num = isOn("has-number") ? "10" : "";
+    const nameSize = Math.min(sizeInBox(g, club || player, "FIBA", P.club), sizeInBox(g, player || club, "FIBA", P.player));
     textInBox(gb, club, "FIBA", P.club, nameSize, color);
     textInBox(gb, num, "NoraNumara", P.number, sizeInBox(g, num, "NoraNumara", P.number), color);
     textInBox(gb, player, "FIBA", P.player, nameSize, color);
@@ -687,7 +689,7 @@
       const sc = state.sceneCanvas ||= Object.assign(document.createElement("canvas"), { width: W, height: H });
       const c = sc.getContext("2d");
       c.clearRect(0, 0, W, H);
-      drawScene(c, [[shX, Math.max(shY + H * 0.008, H * 0.8), (sx1 - sx0) * scale * 0.7, 1], [bkX, Math.max(shY, bkY + H * 0.1), (bx1 - bx0) * scale * 0.45, 0.45]]);
+      drawShadows(c, [[shX, Math.max(shY + H * 0.008, H * 0.8), (sx1 - sx0) * scale * 0.7, 1], [bkX, Math.max(shY, bkY + H * 0.1), (bx1 - bx0) * scale * 0.45, 0.45]]);
       c.save(); c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = W * 0.02; c.shadowOffsetY = H * 0.008;
       c.drawImage(gar, ox, oy, W * scale, H * scale); c.restore();
       state.sceneKey = key;
@@ -702,8 +704,12 @@
     const [fx1, fy1] = map(Math.max(boxes.front[2], noShorts ? -Infinity : sx1), noShorts ? boxes.front[3] : Math.max(boxes.front[3], sy1));
     const [bx0, by0] = map(boxes.back[0], boxes.back[1]), [bx1, by1] = map(boxes.back[2], boxes.back[3]);
     state.frames = { on: [fx0 / W, fy0 / H, fx1 / W, (sockBox ? Math.max(fy1, sockBox.y + sockBox.h) : fy1) / H], arka: [bx0 / W, by0 / H, bx1 / W, by1 / H] };
+    // Baskı alanlarının tuvaldeki yeri (0–1 arası): formanın üstündeki + işaretleri buraya konur
+    const zone = (b) => { const [x, y] = map(b.x, b.y); return [x / W, y / H, (x + b.w * scale) / W, (y + b.h * scale) / H]; };
+    state.zones = Object.fromEntries(Object.entries(P).map(([id, b]) => [id, zone(b)]));
+    const F = state.frames;
+    F.gogus = [F.on[0], F.on[1], F.on[2], Math.min(1, state.zones.sponsor[3] + 0.06)];
     applyView();
-    updateMini();
     form.dispatchEvent(new Event("forma-render"));
   }
 
@@ -718,6 +724,7 @@
     view.style.transformOrigin = "0 0";
     view.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${s.toFixed(3)})`;
   }
+  form.formaZones = () => state.zones || null;
   form.formaView = (name) => { stage.dataset.view = name; applyView(); };
   // 3D önizleme (forma-3d.js) aynı deseni, logoları ve yazı seçimlerini kullanır; her çizimden
   // sonra "forma-render" olayıyla haber alır. Logolar yalnızca tarayıcıda tutulur.
@@ -758,136 +765,34 @@
   }
   let typing;
   const scheduleSoon = () => { clearTimeout(typing); typing = setTimeout(schedule, 250); };
-  const showStatus = () => say(`${state.patternCode} · ${state.collar}`);
 
-  // ---------------------------------------------------------------------------
-  // Desen Seç: branşın tüm desenleri tek şeritte; parmakla ya da fareyle sürükleyerek
-  // kesintisiz kayar. Oklar şeridi bir ekran kaydırır; seçim şeridi yeniden çizmez.
-  // ---------------------------------------------------------------------------
-  const reel = form.querySelector("[data-pattern-reel]");
-  // Galeri seçilen branşın desenlerini gösterir (branş seçilmemişse futbol)
-  const allPatterns = reel ? JSON.parse(reel.dataset.patterns || "[]") : [];
-  const sportPatterns = () => {
-    const list = allPatterns.filter((p) => p.sport === sport());
-    return list.length ? list : allPatterns;
-  };
-  const track = reel?.querySelector("[data-reel-track]");
-  let reelSport = null;
-  const patternImage = (p) => (p.load ||= loadImage(p.src).then((img) => (p.img = img)).catch((e) => { delete p.load; throw e; }));
-  // Şeridi kendi animasyonumuzla kaydır (tarayıcının "smooth" kaydırması her cihazda çalışmıyor)
-  let glide = 0;
-  const scrollTrackTo = (to) => {
-    cancelAnimationFrame(glide);
-    const from = track.scrollLeft, d = Math.max(0, Math.min(to, track.scrollWidth - track.clientWidth)) - from, start = performance.now();
-    const step = (now) => {
-      const k = Math.min(1, (now - start) / 380);
-      track.scrollLeft = from + d * (1 - (1 - k) ** 3);
-      if (k < 1) glide = requestAnimationFrame(step);
-    };
-    glide = requestAnimationFrame(step);
-  };
-  const revealSelected = () => {
-    const b = track?.querySelector('[aria-selected="true"]');
-    if (!b) return;
-    const tr = track.getBoundingClientRect(), br = b.getBoundingClientRect();
-    scrollTrackTo(track.scrollLeft + (br.left - tr.left) - (tr.width - br.width) / 2);
-  };
-  let patternRequest = 0;
-  async function choosePattern(p, reveal = false) {
-    const request = ++patternRequest;
-    if (!p.img) say("Desen yükleniyor…");
-    let img;
-    try { img = await patternImage(p); }
-    catch { if (request === patternRequest) say("Desen yüklenemedi. Tekrar seçebilirsin."); return; }
-    if (request !== patternRequest || mode() !== "gallery" || p.sport !== sport()) return;
-    setPattern(img, p.code);
-    el("pattern-code").value = p.code;
-    renderReel(); showStatus(); schedule();
-    if (reveal) revealSelected();
+  // Hazır desenler: büyük görseller seçilince indirilir, bellekte son dördü tutulur
+  const patternImages = new Map();
+  function patternImage(code) {
+    const image = patternImages.get(code) || loadImage(`${ASSETS}desen/${code.toLowerCase()}.jpg`);
+    patternImages.delete(code); patternImages.set(code, image);
+    image.catch(() => patternImages.delete(code));
+    if (patternImages.size > 4) patternImages.delete(patternImages.keys().next().value);
+    return image;
   }
-  function renderReel() {
-    if (!reel) return;
-    const patterns = sportPatterns();
-    // Şerit yalnızca branş değişince yeniden kurulur; böylece kaydırma konumu korunur
-    if (reelSport !== sport()) {
-      reelSport = sport();
-      track.replaceChildren(...patterns.map((p) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "reel__item";
-        btn.dataset.code = p.code;
-        btn.setAttribute("role", "option");
-        btn.setAttribute("aria-label", p.code);
-        btn.title = p.code;
-        const img = new Image(); img.src = p.thumb; img.alt = ""; img.loading = "lazy"; img.draggable = false;
-        btn.append(img);
-        btn.addEventListener("click", () => choosePattern(p).catch(() => say("Desen yüklenemedi")));
-        return btn;
-      }));
-      track.scrollLeft = 0;
-    }
-    track.querySelectorAll(".reel__item").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.code === state.patternCode)));
-    const i = patterns.findIndex((p) => p.code === state.patternCode);
-    reel.querySelector("[data-reel-name]").textContent = i >= 0 ? state.patternCode : patterns[0]?.code || "";
-    reel.querySelector("[data-reel-page]").textContent = `${i >= 0 ? i + 1 : 1} / ${patterns.length} desen`;
+
+  // Branş, yaka, desen ya da renk değişince: gerekenler yüklenir, önizleme tek seferde çizilir.
+  // Yükleme sürerken yeni seçim yapılırsa eskisi atılır.
+  let request = 0;
+  async function applyDesign() {
+    const current = ++request, kind = mode(), code = val("pattern-code");
+    try {
+      const slow = setTimeout(() => { if (current === request) say("Forma hazırlanıyor…"); }, 200);
+      const [img] = await Promise.all([kind === "gallery" && patternImage(code), useCollar(mockupKey())]).finally(() => clearTimeout(slow));
+      if (current !== request) return;
+      if (kind === "gallery") setPattern(img, code);
+      else if (kind === "color") applyColorModel();
+      else customPattern();
+      say(); schedule();
+    } catch { if (current === request) say("Desen yüklenemedi. Tekrar seçebilirsin."); }
   }
-  const slide = (dir) => track && scrollTrackTo(track.scrollLeft + dir * track.clientWidth * 0.8);
-  reel?.querySelector("[data-reel-prev]").addEventListener("click", () => slide(-1));
-  reel?.querySelector("[data-reel-next]").addEventListener("click", () => slide(1));
-
-  // Galeriye tıklandıktan sonra klavye okları desenler arasında gezer
-  let reelActive = false;
-  document.addEventListener("pointerdown", (e) => { reelActive = Boolean(reel?.contains(e.target)); });
-  reel?.addEventListener("focusin", () => { reelActive = true; });
-  document.addEventListener("keydown", (e) => {
-    if (!reelActive || !state.ready || mode() !== "gallery" || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
-    if (e.target.closest?.("input, select, textarea")) return;
-    const list = sportPatterns();
-    if (!list.length) return;
-    e.preventDefault();
-    const i = (Math.max(0, list.findIndex((p) => p.code === state.patternCode)) + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
-    choosePattern(list[i], true).then(() => track.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true })).catch(() => say("Desen yüklenemedi"));
-  });
-
-  // Fareyle basılı tutup sürükleme; bırakınca hızına göre bir süre kaymaya devam eder.
-  // Dokunmatikte tarayıcının kendi kaydırması kullanılır (doğal ve akıcı).
-  let drag = null;
-  track?.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-    cancelAnimationFrame(glide);
-    drag = { id: e.pointerId, x: e.clientX, left: track.scrollLeft, lx: e.clientX, t: e.timeStamp, v: 0, moved: false };
-  });
-  track?.addEventListener("pointermove", (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x;
-    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; try { track.setPointerCapture(e.pointerId); } catch {} track.classList.add("is-dragging"); }
-    if (!drag.moved) return;
-    track.scrollLeft = drag.left - dx;
-    const dt = Math.max(1, e.timeStamp - drag.t);
-    drag.v = (e.clientX - drag.lx) / dt;
-    drag.lx = e.clientX; drag.t = e.timeStamp;
-  });
-  const endDrag = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const { moved, v } = drag;
-    drag = null;
-    track.classList.remove("is-dragging");
-    if (!moved) return;
-    // Sürükleme sonrası bırakılan karede tıklama desen seçmesin
-    const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-    track.addEventListener("click", swallow, true);
-    setTimeout(() => track.removeEventListener("click", swallow, true), 0);
-    let speed = -v * 16;
-    const step = () => {
-      if (Math.abs(speed) < 0.5) return;
-      track.scrollLeft += speed;
-      speed *= 0.94;
-      glide = requestAnimationFrame(step);
-    };
-    glide = requestAnimationFrame(step);
-  };
-  track?.addEventListener("pointerup", endDrag);
-  track?.addEventListener("pointercancel", endDrag);
+  let changed = false; // ilk hazırlık sürerken yapılan seçim, hazır olunca uygulanır
+  form.addEventListener("design-change", () => { if (state.ready) applyDesign(); else changed = true; });
 
   // ---------------------------------------------------------------------------
   // Form olayları
@@ -926,7 +831,7 @@
 
   for (const name of ["logo-left", "logo-right", "sponsor"]) {
     let request = 0;
-    el(name)?.addEventListener("change", async (e) => {
+    el(name).addEventListener("change", async (e) => {
       const token = ++request;
       const f = e.target.files?.[0];
       if (!f || !f.type.startsWith("image/")) { delete state.uploads[name]; schedule(); return; }
@@ -944,251 +849,67 @@
     const pg = plain.getContext("2d"); pg.fillStyle = "#f2f2f0"; pg.fillRect(0, 0, 16, 22);
     setPattern(plain, "Beyaz forma");
   };
-  // Yüklenen desen saklanır; sekmeler arasında gidip gelince kaybolmaz
   const customPattern = () => {
     if (state.custom) setPattern(state.custom, "Özel desen");
     else plainPattern();
   };
   let designRequest = 0;
-  form.querySelector("[data-design-input]")?.addEventListener("change", async (e) => {
+  el("design").addEventListener("change", async (e) => {
     const request = ++designRequest;
     const f = [...(e.target.files || [])].find((file) => file.type.startsWith("image/") && file.type !== "image/svg+xml");
     let img = null;
     try { img = f ? await fileToImage(f) : null; } catch { say("Desen okunamadı"); }
     if (request !== designRequest) return;
     state.custom = img;
-    if (state.ready && mode() === "upload") { customPattern(); showStatus(); schedule(); }
-  });
-  // Sekme değişimi: hazır desende galerideki seçili desen, kendi deseninde yüklenen desen (yoksa beyaz).
-  // Yazı rengi zemine göre: beyaz formada siyah, hazır desenlerde beyaz.
-  form.addEventListener("pattern-mode", async (e) => {
-    const request = ++patternRequest;
-    const upload = e.detail === "upload";
-    const color = form.querySelector(`input[name="text-color"][value="${upload && !state.custom ? "#111111" : "#ffffff"}"]`);
-    if (color) color.checked = true;
-    if (!state.ready) return;
-    if (e.detail === "color") applyColorModel();
-    else if (upload) customPattern();
-    else {
-      const list = sportPatterns();
-      const p = list.find((q) => q.code === el("pattern-code")?.value) || list[0];
-      if (p) {
-        try {
-          const img = await patternImage(p);
-          if (request !== patternRequest || mode() !== "gallery") return;
-          setPattern(img, p.code); el("pattern-code").value = p.code;
-        } catch { say("Desen yüklenemedi"); }
-      }
-      renderReel();
-    }
-    showStatus(); schedule();
-  });
-  const switchModel = async () => {
-    if (!state.ready) return;
-    try { await useCollar(mockupKey()); showStatus(); schedule(); } catch { say("Önizleme yüklenemedi"); }
-  };
-  // Sihirbazda model kartı ya da renk değişince
-  form.addEventListener("model-change", () => {
-    if (!state.ready || mode() !== "color") return;
-    applyColorModel(); showStatus(); schedule();
-  });
-  // Yaka ve branş: seçim kutusu ya da (sihirbazda) kart; ikisi de formda "change" olayı verir
-  const switchSport = async () => {
-    // Galeri o branşın desenlerine geçer; seçili desen bu branşta yoksa ilk desen seçilir.
-    // Desen ve mockup birlikte hazırlanır, önizleme tek seferde çizilir.
-    if (!state.ready) { renderReel(); return; }
-    const request = ++patternRequest;
-    const selectedMode = mode();
-    const s = sport(), list = reel ? sportPatterns() : [];
-    const p = mode() === "gallery" && list.length && !list.some((q) => q.code === state.patternCode) ? list[0] : null;
-    try {
-      const [, img] = await Promise.all([useCollar(mockupKey()), p && patternImage(p)]);
-      if (sport() !== s || request !== patternRequest || mode() !== selectedMode) return;
-      if (p) { setPattern(img, p.code); el("pattern-code").value = p.code; }
-      renderReel(); showStatus(); schedule();
-    } catch { say("Önizleme yüklenemedi"); }
-  };
-  form.addEventListener("change", (e) => {
-    if (e.target.name === "collar") switchModel();
-    else if (e.target.name === "sport") switchSport();
+    if (state.ready && mode() === "upload") { customPattern(); schedule(); }
   });
   form.addEventListener("input", (e) => { if (e.target.name === "back-text" || e.target.name === "sponsor-text") scheduleSoon(); });
-  form.addEventListener("change", (e) => {
-    if (/^(logo-left|logo-right|sponsor)-(none|alt)$|^(shorts-logo|shorts-number|shorts-color|has-name|has-number|text-color|scope|socks)$/.test(e.target.name) || e.target.matches('[data-roster-field="socks"]')) schedule();
-  });
+  // Yeniden yükleme gerektirmeyen seçimler: logo yerleri, yazılar, şort ve çorap
+  form.addEventListener("design-detail", schedule);
 
   // Sipariş gönderiminde paylaşıma eklenecek önizleme görseli
   form.formaPreview = () => new Promise((resolve) => {
     if (!state.ready) { resolve(null); return; }
     const name = `${(state.patternCode || "forma").replace(/\s+/g, "-")}-onizleme.jpg`;
-    view.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.9);
+    // Bekleyen değişiklik varsa görsel onu da içersin; tuval şeffaf olduğundan JPEG'e zemin eklenir
+    if (queued) { queued = false; render(); }
+    const out = Object.assign(document.createElement("canvas"), { width: W, height: H }), c = out.getContext("2d");
+    drawBackdrop(c); c.drawImage(view, 0, 0);
+    out.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.9);
   });
 
   // ---------------------------------------------------------------------------
-  // Görseli kaydet: telefonda paylaşım menüsü açılır (WhatsApp'a doğrudan gönderilebilir),
-  // paylaşım desteklenmiyorsa görsel indirilir
-  // ---------------------------------------------------------------------------
-  const saveButton = stage.querySelector("[data-preview-save]");
-  saveButton?.addEventListener("click", async () => {
-    const file = await form.formaPreview().catch(() => null);
-    if (!file) return;
-    const shareable = window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] });
-    if (shareable) {
-      try {
-        await navigator.share({ files: [file], title: "Forma Kutusu tasarımım" });
-        return;
-      } catch (error) {
-        if (error?.name === "AbortError") return;
-      }
-    }
-    const url = URL.createObjectURL(file);
-    Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Mobil mini önizleme: alt alta düzende form doldurulurken önizleme ekrandan çıkar;
-  // köşedeki küçük kopya değişiklikleri gösterir, dokununca büyük önizlemeye döner
-  // ---------------------------------------------------------------------------
-  const stacked = window.matchMedia("(max-width: 63.99rem)");
-  const mini = Object.assign(document.createElement("button"), { type: "button", className: "order-studio__mini", hidden: true });
-  mini.setAttribute("aria-label", "Büyük önizlemeye dön");
-  const miniCanvas = Object.assign(document.createElement("canvas"), { width: 240, height: Math.round((240 * FH) / FW) });
-  mini.append(miniCanvas, Object.assign(document.createElement("span"), { textContent: "Önizleme" }));
-  document.body.append(mini);
-  mini.addEventListener("click", () => stage.scrollIntoView({ behavior: "smooth", block: "start" }));
-  const seen = { stage: true, form: false };
-  const syncMini = () => { mini.hidden = wizard || !(state.ready && stacked.matches && !seen.stage && seen.form && !seen.summary); };
-  function updateMini() {
-    miniCanvas.getContext("2d").drawImage(view, 0, 0, miniCanvas.width, miniCanvas.height);
-    syncMini();
-  }
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver((entries) => {
-      for (const en of entries) seen[en.target === stage ? "stage" : "form"] = en.isIntersecting;
-      syncMini();
-    }, { rootMargin: "-25% 0px 0px 0px" }).observe(stage);
-    new IntersectionObserver((entries) => {
-      for (const en of entries) seen.form = en.isIntersecting;
-      syncMini();
-    }).observe(form);
-  }
-  stacked.addEventListener?.("change", syncMini);
-
-  // ---------------------------------------------------------------------------
-  // Adım göstergesi: uzun formu Bilgiler → Desen → Ön → Arka → Liste → Sipariş adımlarına böler;
-  // ekrandaki bölüm vurgulanır, dokununca o bölüme gidilir
-  // ---------------------------------------------------------------------------
-  const legendOf = (text) => [...form.querySelectorAll(".order-form__section > legend")].find((l) => l.textContent.trim().startsWith(text))?.parentElement;
-  const stepTargets = [
-    ["Bilgiler", legendOf("Sipariş bilgileri")], ["Desen", legendOf("Desen")], ["Ön", legendOf("Forma önü")],
-    ["Arka", legendOf("Forma arkası")], ["Liste", legendOf("İsim, numara")], ["Sipariş", form.querySelector(".order-form__summary")],
-  ].filter(([, target]) => target);
-  if (!wizard && stepTargets.length > 2) {
-    const nav = Object.assign(document.createElement("nav"), { className: "order-steps" });
-    nav.setAttribute("aria-label", "Tasarım adımları");
-    const header = document.querySelector(".site-header");
-    const place = () => { nav.style.top = `${header ? header.getBoundingClientRect().height : 0}px`; };
-    place(); window.addEventListener("resize", place, { passive: true });
-    const buttons = stepTargets.map(([label, target], i) => {
-      const b = Object.assign(document.createElement("button"), { type: "button", className: "order-steps__item" });
-      b.innerHTML = `<span>${i + 1}</span>${label}`;
-      b.addEventListener("click", () => {
-        const y = target.getBoundingClientRect().top + window.scrollY - nav.getBoundingClientRect().bottom - 8;
-        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
-      });
-      nav.append(b);
-      return b;
-    });
-    form.querySelector(".order-form__title")?.after(nav);
-    let current = -1;
-    const mark = () => {
-      const line = Math.max(nav.getBoundingClientRect().bottom + 24, window.innerHeight * 0.35);
-      let idx = 0;
-      stepTargets.forEach(([, t], i) => { if (t.getBoundingClientRect().top <= line) idx = i; });
-      if (idx === current) return;
-      current = idx;
-      buttons.forEach((b, i) => { b.toggleAttribute("aria-current", i === idx); b.classList.toggle("is-done", i < idx); });
-      const b = buttons[idx]; nav.scrollLeft = b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
-    };
-    let ticking = false;
-    window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; mark(); }); } }, { passive: true });
-    mark();
-  }
-
-  // Mobil alt çubuk: bu sayfada "Tasarla" yine aynı sayfaya gidiyordu; sipariş özetine götürür
-  const ctaPrimary = document.querySelector(".mobile-cta__primary");
-  const summary = form.querySelector(".order-form__summary");
-  // Sihirbazın kendi Geri / Devam düğmeleri var; mobil alt çubuk gizlenir
-  if (wizard) document.querySelector(".mobile-cta")?.classList.add("is-off");
-  else if (ctaPrimary && summary) {
-    ctaPrimary.innerHTML = 'Siparişi tamamla <span aria-hidden="true">→</span>';
-    ctaPrimary.href = "#siparis-ozeti";
-    summary.id ||= "siparis-ozeti";
-    ctaPrimary.addEventListener("click", (e) => { e.preventDefault(); summary.scrollIntoView({ behavior: "smooth", block: "center" }); });
-    // Özet ekrandayken çubuk gönder düğmesinin üstünü kapatmasın; mini önizleme de gizlenir
-    const bar = ctaPrimary.closest(".mobile-cta");
-    if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => {
-      bar?.classList.toggle("is-off", en.isIntersecting);
-      seen.summary = en.isIntersecting; syncMini();
-    }).observe(summary);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Başlatma: önizleme ekrana yaklaşınca (sayfa yükünü geciktirmemek için)
+  // Başlatma
   // ---------------------------------------------------------------------------
   view.width = W; view.height = H;
   async function boot() {
     try {
-      say("Önizleme hazırlanıyor…");
-      // Bağlantıyla seçilmiş bir desen varsa (ör. /forma-tasarla/?model=FK-B-006) açılışta o yüklenir
-      const first = sportPatterns().find((p) => p.code === el("pattern-code")?.value) || sportPatterns()[0] || { code: "FK-001", src: ASSETS + "desen/fk-001.jpg" };
-      const [pattern, left, right, sponsor] = await Promise.all([
-        loadImage(first.src),
+      say("Forma hazırlanıyor…");
+      const [left, right, sponsor] = await Promise.all([
         loadImage(ASSETS + "ornek-arma.png"), loadImage(ASSETS + "ornek-nora.png"), loadImage(ASSETS + "ornek-reklam.png"),
         loadFont("FIBA", ASSETS + "fiba.ttf"), loadFont("NoraNumara", ASSETS + "nora-numara.ttf"),
       ]);
-      first.img = pattern; first.load = Promise.resolve(pattern);
       state.samples = { left, right, sponsor };
-      // Özel üretimde desen yüklenene kadar forma ve şort desensiz beyaz görünür
-      if (mode() === "upload") customPattern();
-      else if (mode() === "color") applyColorModel();
-      else setPattern(pattern, first.code);
-      if (el("pattern-code") && mode() !== "color") el("pattern-code").value = first.code;
-      await useCollar(mockupKey());
+      await applyDesign();
+      if (!state.analysis) throw new Error("Mockup yüklenemedi");
       state.ready = true;
-      render(); renderReel(); showStatus();
-      stage.classList.add("is-ready");
-      if (saveButton) saveButton.hidden = false;
+      render();
+      if (changed) applyDesign();
       warmUp();
     } catch {
-      say("Önizleme bu tarayıcıda yüklenemedi; siparişinizi yine de gönderebilirsiniz.");
+      say("Önizleme bu tarayıcıda yüklenemedi; siparişini yine de gönderebilirsin.");
     }
   }
-  // İlk çizimden sonra boşta: TR bayrağı, diğer mockup görselleri ve her branşın ilk deseni
-  // indirilir; branş mockup'ları önceden analiz edilir (branş değişimi beklemesiz olsun diye)
+  // İlk çizimden sonra boşta: TR bayrağı ile diğer branş ve yakaların mockup'ları hazırlanır
+  // (geçişler beklemesiz olsun diye)
   function warmUp() {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
-    SOCK_COLORS.forEach(ensureSocks);
-    if (el("logo-left-alt")) loadImage(ASSETS + "tr-bayrak.png").then((img) => { state.flag = img; if (isOn("logo-left-alt")) schedule(); }).catch(() => {});
+    loadImage(ASSETS + "tr-bayrak.png").then((img) => { state.flag = img; if (isOn("logo-left-alt")) schedule(); }).catch(() => {});
     for (const type of Object.keys(MOCKUPS)) mockupImage(type).catch(() => {});
-    for (const s of ["futbol", "basketbol", "voleybol"]) { const p = allPatterns.find((q) => q.sport === s); if (p) patternImage(p).catch(() => {}); }
-    if (!el("sport")) return;
     const queue = ["Basketbol", "Voleybol"].filter((t) => !analyses[t]);
     const next = () => { const t = queue.shift(); if (t) prepare(t).catch(() => {}).then(() => idle(next)); };
     idle(next);
   }
 
-  renderReel();
-  let started = false;
-  const start = () => { if (!started) { started = true; boot(); } };
-  form.addEventListener("focusin", start, { once: true }); // formla etkileşimde de başlar
-  // Sihirbazda önizleme 3. adımda görünür; ilk adımlarda arka planda hazırlanır
-  if (wizard) (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(start);
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((en) => en.isIntersecting)) { io.disconnect(); start(); }
-    }, { rootMargin: "300px" });
-    io.observe(stage);
-  } else start();
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(boot, { timeout: 1000 });
 })();
