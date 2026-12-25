@@ -891,7 +891,7 @@ function designCta({ href, title, copy }) {
 }
 
 // Forma tasarla aracı: tek ekran, sipariş ayrı pencerede. Seçim düğmelerini ve siparişi forma-tasarim.js
-// çizer; gizli alanlar önizlemenin (forma-onizleme.js, forma-3d.js) okuduğu seçimlerdir.
+// çizer; gizli alanlar önizlemenin (forma-onizleme.js) okuduğu seçimlerdir.
 function designTool() {
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const hidden = ["sport", "collar", "scope", "pattern-code", "main-color", "accent-color", "shorts-color", "socks", "text-color", "back-text", "sponsor-text"];
@@ -904,9 +904,7 @@ function designTool() {
           <div id="ft-spots"></div>
           <label class="ft-sport"><span class="sr-only">Branş</span><select id="ft-sport"><option value="futbol">Futbol</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
           <div class="ft-history"><button type="button" id="ft-undo" aria-label="Geri al" title="Geri al" disabled>${icon("M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-3")}</button><button type="button" id="ft-reset" aria-label="Baştan başla" title="Baştan başla">${icon("M19 12a7 7 0 1 1-2-5M19 3v5h-5")}</button></div>
-          <button type="button" class="ft-3d" data-forma3d-toggle aria-pressed="false" aria-label="3D önizleme" hidden>3D</button>
           <div class="ft-views" role="group" aria-label="Görünüm"><button type="button" data-view-pick="takim" aria-pressed="true">Takım</button><button type="button" data-view-pick="on" aria-pressed="false">Ön</button><button type="button" data-view-pick="arka" aria-pressed="false">Arka</button></div>
-          <p class="ft-note" data-forma3d-note aria-live="polite" hidden></p>
           <p class="ft-notice" id="ft-notice" role="status" hidden></p>
         </div>
         <div class="ft-side">
@@ -1243,7 +1241,7 @@ const servicePages = [
           <li><strong>Logo:</strong> Göğüs logolarını, Türk bayrağını ve forma önü reklamını ekle. Logo dosyan yoksa reklamı yazı olarak girebilirsin.</li>
           <li><strong>Yazı:</strong> Sırttaki takım adını, yazı rengini, oyuncu ismi ve numara olup olmayacağını belirle.</li>
           <li><strong>Şort:</strong> Tek üst, şortlu veya çoraplı set seç; şort ve çorap rengini belirle.</li></ul>
-          <p>Formaya Takım, Ön ve Arka görünümlerinden bakabilir, futbol formasını 3D olarak döndürebilirsin. Boş bıraktığın logo ve yazılar formaya eklenmez.</p>`],
+          <p>Formaya Takım, Ön ve Arka görünümlerinden bakabilirsin. Boş bıraktığın logo ve yazılar formaya eklenmez.</p>`],
         ["Oyuncu listesi nasıl eklenir?", `<p>Sipariş ekranında iki seçenek var: listeyi sonra WhatsApp'tan göndermek ya da hemen yazmak. Yazarken her satıra bir oyuncu gir; numara, isim ve bedenin sırası önemli değildir.</p><ul>
           <li><strong>Örnek:</strong> 10 Mehmet L</li>
           <li><strong>Kaleci:</strong> Satırın sonuna “kaleci” yaz; kaleci forması uzun kollu hazırlanır, adet başına 50₺ eklenir.</li>
@@ -1439,7 +1437,7 @@ for (const service of servicePages) {
       description: service.description,
       pageClass: "service-page design-page",
       styles: [assetUrl("assets/css/forma-tasarim.css")],
-      scripts: ["forma-modeller", "forma-tasarim", "forma-onizleme", "forma-3d"].map((name) => assetUrl(`assets/js/${name}.js`)),
+      scripts: ["forma-modeller", "forma-tasarim", "forma-onizleme"].map((name) => assetUrl(`assets/js/${name}.js`)),
       schemas,
       body: `
       ${designTool()}

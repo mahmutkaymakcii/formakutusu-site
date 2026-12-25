@@ -2,7 +2,7 @@
   Forma Kutusu – forma tasarla aracı
   Tek ekran: forma hep görünür, araçlar (Desen, Renk, Yaka, Logo, Yazı, Şort) altındaki sekmelerdedir.
   Seçimler "design" nesnesinde durur; apply() bunları formun gizli alanlarına yazar, önizleme
-  (forma-onizleme.js ve forma-3d.js) aynı alanları okur. Hiçbir tasarım seçimi zorunlu değildir.
+  (forma-onizleme.js) aynı alanları okur. Hiçbir tasarım seçimi zorunlu değildir.
   Sipariş ekranı adetleri ve isteğe bağlı oyuncu listesini alır; fiyat ve adet kuralları site.js'tedir.
 */
 (() => {

@@ -19,21 +19,12 @@
 .ft-history { right: .6rem; display: flex; gap: .25rem; }
 .ft-history button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #ffffffb3; }
 .ft-history button:disabled { opacity: .4; cursor: default; }
-.ft-views, .ft-3d { position: absolute; z-index: 2; bottom: .6rem; border-radius: .9rem; background: #0a0e15e0; color: #fff; font-size: .875rem; font-weight: 700; }
-.ft-views { right: .6rem; display: flex; gap: 2px; padding: 3px; }
+.ft-views { position: absolute; z-index: 2; right: .6rem; bottom: .6rem; display: flex; gap: 2px; padding: 3px; border-radius: .9rem; background: #0a0e15e0; color: #fff; font-size: .875rem; font-weight: 700; }
 .ft-views button { height: 2.5rem; padding: 0 .7rem; border-radius: .7rem; font-weight: 700; }
 .ft-views [aria-pressed="true"] { background: #fff; color: #0a0e15; }
-.ft .ft-3d { left: .6rem; height: 2.875rem; padding: 0 .9rem; background: #0a0e15e0; color: var(--ft-neon); font-weight: 800; }
-.ft-note, .ft-notice { position: absolute; z-index: 3; top: 3.9rem; right: .75rem; left: .75rem; width: fit-content; max-width: 30rem; margin: 0 auto; padding: .5rem .85rem; border-radius: .75rem; background: #0a0e15eb; color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.4; }
-.ft-note { padding: .3rem .7rem; font-size: .75rem; }
+.ft-notice { position: absolute; z-index: 3; top: 3.9rem; right: .75rem; left: .75rem; width: fit-content; max-width: 30rem; margin: 0 auto; padding: .5rem .85rem; border-radius: .75rem; background: #0a0e15eb; color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.4; }
 .ft-spot { position: absolute; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -1.375rem; transition: left .35s ease, top .35s ease; }
 .ft-spot i { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: #0a0e15; box-shadow: 0 0 0 2px #fff, 0 2px 8px #0006; color: var(--ft-neon); font: 700 1.125rem/1 Manrope, sans-serif; }
-.ft-stage.is-3d .ft-spot, .ft-stage.is-3d .ft-canvas { visibility: hidden; }
-.forma3d__layer { position: absolute; inset: 0; }
-.forma3d__canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
-.forma3d__canvas:active { cursor: grabbing; }
-.forma3d__canvas:focus-visible { outline-offset: -4px; }
-.forma3d__status { position: absolute; inset: auto 0 45%; color: #333c4a; font-weight: 700; text-align: center; }
 
 /* Araçlar */
 .ft-side { display: flex; flex-direction: column; background: var(--ft-face); }

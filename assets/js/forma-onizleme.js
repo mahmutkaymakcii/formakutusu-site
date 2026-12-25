@@ -726,13 +726,6 @@
   }
   form.formaZones = () => state.zones || null;
   form.formaView = (name) => { stage.dataset.view = name; applyView(); };
-  // 3D önizleme (forma-3d.js) aynı deseni, logoları ve yazı seçimlerini kullanır; her çizimden
-  // sonra "forma-render" olayıyla haber alır. Logolar yalnızca tarayıcıda tutulur.
-  form.formaParts = () => (state.ready ? {
-    pattern: state.pattern, mainColor: state.mainColor, samples: state.samples, uploads: state.uploads,
-    flag: trOn() ? state.flag : null, logo, textColor: textColor(),
-    draw: { inBox: drawInBox, cover: drawCover, sizeInBox, textInBox },
-  } : null);
 
   // Çorap seçiliyse arka formanın altında, zemine oturan küçük çorap görseli (seçilen renkte)
   const SOCK_COLORS = ["siyah", "beyaz", "mavi", "kirmizi", "yesil"];
