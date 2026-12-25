@@ -75,9 +75,12 @@ label.ft-upload { cursor: pointer; }
 .ft .ft-input { flex: 1; width: 100%; height: 2.75rem; min-height: 0; padding: 0 .875rem; border: 0; border-radius: .75rem; background: var(--ft-raise); color: inherit; font-size: 1rem; font-weight: 700; text-transform: uppercase; }
 .ft .ft-input:focus-visible { outline-offset: -2px; }
 .ft ::placeholder { color: #8f9bad; font-weight: 500; opacity: 1; text-transform: none; }
-.ft-tools { display: grid; grid: auto / auto-flow minmax(0, 1fr); padding: 0 .25rem; border-top: 1px solid #ffffff14; }
-.ft-tools button { display: grid; gap: 2px; align-content: center; justify-items: center; height: 3.5rem; color: var(--ft-soft); font-size: .8125rem; font-weight: 700; }
-.ft-tools [aria-pressed="true"] { color: var(--ft-neon); }
+/* Araç düğmeleri: seçeneklerin üstünde, kendi renkli şeridinde kutular */
+.ft-tools { display: grid; grid: auto / auto-flow minmax(0, 1fr); gap: .375rem; padding: .5rem .625rem; background: linear-gradient(100deg, #3a2a9c, #5a2fb0); }
+.ft-tools button { display: grid; gap: 1px; align-content: center; justify-items: center; height: 3.375rem; border-radius: .75rem; background: #140d3d; box-shadow: inset 0 0 0 1px #ffffff2e, 0 2px 0 #0d0830; color: var(--ft-neon); font-size: .8125rem; font-weight: 800; }
+.ft-tools button:active { transform: translateY(1px); }
+.ft-tools [aria-pressed="true"] { background: var(--ft-neon); box-shadow: 0 2px 0 #7fa80f; color: #0a0e15; }
+.ft-tools :focus-visible { outline-color: #fff; }
 .ft-bar { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem .75rem; background: var(--ft-bg); }
 .ft-bar p { flex: 1; margin: 0; line-height: 1.25; }
 .ft-bar strong { display: block; font: 800 1.1875rem/1.2 Unbounded, sans-serif; letter-spacing: -.03em; }
@@ -143,7 +146,8 @@ html:has(.ft-order[open]) { overflow: hidden; }
 
 @media (max-width: 56.24rem) and (max-height: 38.75rem) {
   .ft-panel { gap: .375rem; height: 9.75rem; padding-top: .5rem; }
-  .ft-tools button { height: 3.125rem; }
+  .ft-tools { gap: .25rem; padding: .375rem .5rem; }
+  .ft-tools button { height: 2.875rem; font-size: .75rem; }
   .ft-bar { padding-block: .375rem .5rem; }
   .ft .ft-button { min-height: 2.875rem; }
 }
@@ -151,7 +155,8 @@ html:has(.ft-order[open]) { overflow: hidden; }
   .ft-canvas { --ft-shift: 0px; }
   .ft { --ft-head: 77px; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 27.5rem; max-height: 60rem; }
   .ft-side { min-height: 0; }
-  .ft-tools { order: -1; border-top: 0; border-bottom: 1px solid #ffffff14; }
+  .ft-tools { padding: .75rem 1rem; }
+  .ft-tools button { height: 3.75rem; }
   .ft-panel { flex: 1; gap: 1.125rem; height: auto; padding-top: 1.25rem; overflow: auto; }
   .ft-row { flex-wrap: wrap; }
   .ft .ft-card { width: 5.8rem; height: 7.4rem; }

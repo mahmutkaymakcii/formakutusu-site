@@ -908,8 +908,8 @@ function designTool() {
           <p class="ft-notice" id="ft-notice" role="status" hidden></p>
         </div>
         <div class="ft-side">
-          <div class="ft-panel" id="ft-panel"><noscript><p class="ft-hint">Tasarım aracı için tarayıcında JavaScript açık olmalı. Dilersen <a href="${whatsappUrl("Merhaba, takımımız için forma tasarımı istiyorum.")}">WhatsApp'tan yaz</a>, tasarımı biz hazırlayalım.</p></noscript></div>
           <div class="ft-tools" id="ft-tools" role="group" aria-label="Tasarım araçları"></div>
+          <div class="ft-panel" id="ft-panel"><noscript><p class="ft-hint">Tasarım aracı için tarayıcında JavaScript açık olmalı. Dilersen <a href="${whatsappUrl("Merhaba, takımımız için forma tasarımı istiyorum.")}">WhatsApp'tan yaz</a>, tasarımı biz hazırlayalım.</p></noscript></div>
           <div class="ft-bar"><p><strong id="ft-price">${tl(kitPrice)} / adet</strong><small id="ft-product">Forma + şort</small></p><button type="button" class="ft-button" id="ft-open-order">Sipariş ver</button></div>
         </div>
 
