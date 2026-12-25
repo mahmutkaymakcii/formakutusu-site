@@ -597,11 +597,14 @@
     : /claude/i.test(location.hostname) ? "" : location.origin;
   const MAX_ORDER_UPLOAD = 40 * 1024 * 1024;
   async function saveOrderFiles(files) {
-    if (files.reduce((sum, { file }) => sum + file.size, 0) > MAX_ORDER_UPLOAD) return null;
+    const total = (list) => list.reduce((sum, { file }) => sum + file.size, 0);
+    // Sınır aşılırsa önce temizlenmiş kopyalardan vazgeçilir; müşterinin dosyaları her zaman önceliklidir
+    if (total(files) > MAX_ORDER_UPLOAD) files = files.filter(({ clean }) => !clean);
+    if (total(files) > MAX_ORDER_UPLOAD) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
-      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file }) => ({ label, name: file.name, size: file.size }))));
+      const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, file, clean }) => ({ label, name: file.name, size: file.size, clean }))));
       const head = new DataView(new ArrayBuffer(4));
       head.setUint32(0, list.length);
       const response = await fetch("/api/siparis", {
@@ -619,13 +622,21 @@
       clearTimeout(timer);
     }
   }
-  // Siparişle birlikte gidecek dosyalar: önizleme görseli, logolar, reklam ve müşterinin deseni
+  // Siparişle birlikte gidecek dosyalar: önizleme görseli, logolar, reklam, müşterinin deseni ve zemini
+  // temizlenmiş logolar. Orijinaller hiç değişmez; temizlenemeyen logo siparişi durdurmaz.
   async function orderFiles() {
     const preview = form.formaPreview ? await form.formaPreview().catch(() => null) : null;
+    const cleaned = [];
+    for (const [name, label] of LOGOS) {
+      const file = await form.formaCleanLogo?.(name).catch(() => null);
+      const color = colorName(TEXT_COLORS, logoLook(name).color);
+      if (file) cleaned.push({ label: color ? `${label} (${color})` : label, file, clean: true });
+    }
     return [
       preview && { label: "Forma önizlemesi", file: preview },
       ...LOGOS.filter(([name]) => design.files[name]).map(([name, label]) => ({ label, file: design.files[name] })),
       ...(design.kind === "upload" ? fileList("design").map((file, i) => ({ label: `Tasarım görseli ${i + 1}`, file })) : []),
+      ...cleaned,
     ].filter(Boolean);
   }
 
@@ -670,7 +681,7 @@
     const preview = files.find(({ label }) => label === "Forma önizlemesi")?.file;
     const photo = preview && new File([preview], `${saved?.code || "forma-kutusu"}-forma.jpg`, { type: preview.type });
     // Mesajda dosya bağlantısı varsa logolar oradan açılır; yoksa hepsi görselle birlikte gönderilir
-    const others = saved?.url ? [] : files.filter(({ file }) => file !== preview).map(({ file }) => file);
+    const others = saved?.url ? [] : files.filter(({ file, clean }) => file !== preview && !clean).map(({ file }) => file);
     const all = [photo, ...others].filter(Boolean);
     const what = others.length ? "görselini ve dosyalarını" : "görselini";
 

@@ -3,7 +3,8 @@
 export const KEEP_SECONDS = 180 * 24 * 60 * 60;
 export const MAX_FILE = 10 * 1024 * 1024;
 export const MAX_TOTAL = 40 * 1024 * 1024;
-export const MAX_FILES = 9;
+// Önizleme 1 + logo 3 + müşterinin deseni 5 + temizlenmiş logo 3
+export const MAX_FILES = 12;
 
 // Karıştırılan karakterler (0/O, 1/I/L, U) yok; 10 karakter tahmin edilemeyecek kadar uzun.
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";

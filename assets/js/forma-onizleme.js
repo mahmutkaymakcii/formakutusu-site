@@ -825,8 +825,8 @@
   // Zemin temizleme (logo-zemin.js): yüklenen logo bir kez incelenir, seçim değiştikçe yeniden üretilir.
   // Seçimler form.logoLooks içindedir; sonuç hazır olunca "logo-ready" ile haber verilir.
   const logos = {};
-  function inspectLogo(img) {
-    const w = img.naturalWidth || 600, h = img.naturalHeight || 600, s = Math.min(1, 1000 / Math.max(w, h));
+  function inspectLogo(img, side = 1000) {
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 600, s = side > 1000 ? side / Math.max(w, h) : Math.min(1, side / Math.max(w, h));
     const c = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)) });
     const g = c.getContext("2d", { willReadFrequently: true });
     g.drawImage(img, 0, 0, c.width, c.height);
@@ -855,6 +855,32 @@
     }
     const { kind, mono, holes } = entry.info;
     return { kind, mono: mono && `rgb(${mono.join(",")})`, holes, thumb: entry.thumb };
+  };
+  // Siparişe eklenecek zeminsiz (ya da rengi değiştirilmiş) logo: orijinalin çözünürlüğünde PNG, boş kenarları
+  // kesilmiş. Önizlemeden büyük işlenir; en çok 2500 piksel, en çok 5 MB. Değişen bir şey yoksa null döner.
+  form.formaCleanLogo = async (name) => {
+    const entry = logos[name], file = el(name).files?.[0];
+    if (!entry || !file) return null;
+    const { img, info } = entry, look = form.logoLooks?.[name] || {};
+    if (info.kind === "busy" || (info.kind === "flat" && look.bg === false) || (info.kind === "clear" && !look.color)) return null;
+    const longest = Math.max(img.naturalWidth || 600, img.naturalHeight || 600);
+    for (let side = file.type === "image/svg+xml" ? 2500 : Math.min(2500, longest); side >= 300; side = Math.round(side * 0.7)) {
+      const art = inspectLogo(img, side).info;
+      if (art.kind !== info.kind) continue;
+      const pixels = window.LogoZemin.render({ ...art, mono: info.mono }, { ...look, color: look.color ? FM.hexToRgb(look.color) : null });
+      let x0 = art.w, y0 = art.h, x1 = -1, y1 = -1;
+      for (let i = 0; i < art.w * art.h; i++) {
+        if (pixels[i * 4 + 3] < 8) continue;
+        const x = i % art.w, y = (i - x) / art.w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      if (x1 < 0) return null;
+      const c = Object.assign(document.createElement("canvas"), { width: x1 - x0 + 1, height: y1 - y0 + 1 });
+      c.getContext("2d").putImageData(new ImageData(pixels, art.w, art.h), -x0, -y0);
+      const blob = await new Promise((resolve) => c.toBlob(resolve, "image/png"));
+      if (blob && blob.size <= 5 * 1024 * 1024) return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}-zeminsiz-${c.width}x${c.height}.png`, { type: "image/png" });
+    }
+    return null;
   };
   form.addEventListener("design-detail", () => {
     for (const name of Object.keys(logos)) if (logos[name].look !== (form.logoLooks?.[name] || logos[name].look)) dressLogo(name);

@@ -20,7 +20,7 @@ function store() {
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 1, 2, 3]);
 const svg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>");
 function send(env, files, headers = { Origin: origin }) {
-  const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, name, size, bytes }) => ({ label, name, size: size ?? bytes.length }))));
+  const list = new TextEncoder().encode(JSON.stringify(files.map(({ label, name, size, bytes, clean }) => ({ label, name, size: size ?? bytes.length, clean }))));
   const head = new Uint8Array(4);
   new DataView(head.buffer).setUint32(0, list.length);
   return onRequestPost({ env, request: new Request(`${origin}/api/siparis`, { method: "POST", headers: { "CF-Connecting-IP": "203.0.113.5", ...headers }, body: new Blob([head, list, ...files.map(({ bytes }) => bytes)]) }) });
@@ -47,6 +47,25 @@ test("dosyalar tek kodla kaydedilir ve değişmeden geri alınır", async () => 
   assert.match(vector.headers.get("X-Robots-Tag"), /noindex/);
 });
 
+test("temizlenmiş logolar ayrı bölümde listelenir, 10. dosya da açılır", async () => {
+  const env = { SIPARISLER: store() };
+  const files = [{ label: "Forma önizlemesi", name: "onizleme.png", bytes: png }, ...Array.from({ length: 8 }, (_, i) => ({ label: `Dosya ${i + 1}`, name: `asil${i + 1}.png`, bytes: png })),
+    { label: "Sol göğüs logosu", name: "arma-zeminsiz.png", bytes: png, clean: true }, { label: "Forma önü reklam", name: "yazi-zeminsiz.png", bytes: svg, clean: true }];
+  const { code } = await (await send(env, files)).json();
+  const response = await open(env, [code]);
+  const [, preview, originals, cleaned] = (await response.text()).split("<section>");
+  assert.match(preview, /onizleme\.png/);
+  assert.match(originals, /Orijinal dosyalar/);
+  assert.match(originals, /asil8\.png/);
+  assert.doesNotMatch(originals, /zeminsiz\.png/);
+  assert.match(cleaned, /Temizlenmiş logolar/);
+  assert.match(cleaned, /arma-zeminsiz\.png/);
+  assert.match(cleaned, /data-zip="Temizlenmiş logolar"/);
+  assert.match(response.headers.get("Content-Security-Policy"), /script-src 'self'/);
+  const tenth = await open(env, [code, "10"]);
+  assert.deepEqual(new Uint8Array(await tenth.arrayBuffer()), svg);
+});
+
 test("depolama yoksa site dosyaları elle ekletebilsin diye 503 döner", async () => {
   assert.equal((await send({}, [{ label: "a", name: "a.png", bytes: png }])).status, 503);
   const broken = { SIPARISLER: { ...store(), put: async () => { throw new Error("kota"); } } };
@@ -61,7 +80,7 @@ test("izinsiz istekler kaydedilmez", async () => {
   assert.equal((await send(env, [{ ...file, size: 5 }])).status, 400);
   assert.equal((await send(env, [{ ...file, size: 500 }])).status, 400);
   assert.equal((await send(env, [])).status, 400);
-  assert.equal((await send(env, Array(10).fill(file))).status, 400);
+  assert.equal((await send(env, Array(13).fill(file))).status, 400);
   assert.equal(env.SIPARISLER.data.size, 0);
   for (let i = 0; i < 10; i += 1) assert.equal((await send(env, [file])).status, 201);
   assert.equal((await send(env, [file])).status, 429);

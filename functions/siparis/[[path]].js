@@ -16,9 +16,10 @@ function page(status, title, body, head = "") {
     `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Forma Kutusu</title>${head}<style>
 *{box-sizing:border-box}body{margin:0;background:#080a0e;color:#f3f1ea;font:16px/1.5 system-ui,sans-serif}main{width:min(62rem,100% - 2rem);margin:2rem auto}img.logo{width:200px;height:auto;filter:brightness(0) invert(1)}h1{margin:1.2rem 0 .3rem;font-size:1.5rem;overflow-wrap:anywhere}p{margin:.3rem 0;color:#b9b7af}a{color:#c7ff2f}
 ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem;margin:1.5rem 0;padding:0;list-style:none}li{display:grid;gap:.6rem;align-content:start;padding:1rem;border:1px solid #2a2d34;border-radius:.8rem;background:#11151c}li strong,li small{display:block;overflow-wrap:anywhere}li small{color:#b9b7af}
-.shot{display:grid;height:15rem;place-items:center;border-radius:.5rem;background:repeating-conic-gradient(#d9d9d9 0 25%,#fff 0 50%) 0/20px 20px;color:#111;font-weight:700}.shot img{max-width:100%;max-height:15rem;object-fit:contain}
-.button{display:block;padding:.7rem;border-radius:.6rem;background:#c7ff2f;color:#16130b;font-weight:700;text-align:center;text-decoration:none}</style></head><body><main><a href="/"><img class="logo" src="/assets/brand/formakutusu.webp" alt="Forma Kutusu" width="640" height="88"></a>${body}</main></body></html>`,
-    { status, headers: { ...BASE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" } },
+.shot{display:grid;height:15rem;place-items:center;border-radius:.5rem;background:repeating-conic-gradient(#a3a7ae 0 25%,#b9bdc4 0 50%) 0/20px 20px;color:#111;font-weight:700}.shot img{max-width:100%;max-height:15rem;object-fit:contain}
+section{margin-top:2rem}.head{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between}h2{margin:0;font-size:1.2rem}section ul{margin:1rem 0 0}
+.button{display:block;border:0;font:inherit;cursor:pointer;padding:.7rem;border-radius:.6rem;background:#c7ff2f;color:#16130b;font-weight:700;text-align:center;text-decoration:none}</style></head><body><main><a href="/"><img class="logo" src="/assets/brand/formakutusu.webp" alt="Forma Kutusu" width="640" height="88"></a>${body}</main></body></html>`,
+    { status, headers: { ...BASE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" } },
   );
 }
 const missing = () =>
@@ -46,17 +47,22 @@ export async function onRequestGet({ params, request, env }) {
 
   if (index === undefined || index === "") {
     const date = (time) => new Date(time).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric" });
-    const items = order.files
-      .map((file, i) => {
+    const item = ([file, i]) => {
         const href = `/siparis/${code}/${i}`;
         const shot = isPhoto(file.type) ? `<a class="shot" href="${href}"><img src="${href}" alt="${escape(file.label)}" loading="lazy"></a>` : `<div class="shot">${file.type === "application/pdf" ? "PDF" : "SVG"}</div>`;
-        return `<li>${shot}<div><strong>${escape(file.label)}</strong><small>${escape(file.name)} · ${size(file.size)}</small></div><a class="button" href="${href}?indir=1">Orijinal dosyayı indir</a></li>`;
-      })
-      .join("");
-    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p><ul>${items}</ul>`, linkCard(`${new URL(request.url).origin}/siparis/${code}`, code, order.files));
+        return `<li>${shot}<div><strong>${escape(file.label)}</strong><small>${escape(file.name)} · ${size(file.size)}</small></div><a class="button" href="${href}?indir=1" data-file="${escape(`${i + 1} ${file.label} - ${file.name}`)}">İndir</a></li>`;
+    };
+    // Önizleme tek başına, müşterinin dosyaları ve zemini temizlenmiş logolar ayrı bölümlerde
+    const section = (title, name, note, files) => files.length ? `<section><div class="head"><div><h2>${title}</h2><p>${note}</p></div>${files.length > 1 ? `<button class="button" type="button" data-zip="${title}" data-name="${code}-${name}.zip" hidden>Hepsini indir (ZIP)</button>` : ""}</div><ul>${files.map(item).join("")}</ul></section>` : "";
+    const all = order.files.map((file, i) => [file, i]);
+    const isPreview = ([file]) => file.label === "Forma önizlemesi";
+    const items = section("Forma önizlemesi", "onizleme", "Sipariş verilirken ekranda görülen tasarım.", all.filter(isPreview))
+      + section("Orijinal dosyalar", "orijinal-dosyalar", "Yüklenen dosyalar, hiç değiştirilmedi.", all.filter((entry) => !isPreview(entry) && !entry[0].clean))
+      + section("Temizlenmiş logolar", "temizlenmis-logolar", "Zeminsiz PNG, otomatik temizlendi. Baskıdan önce kenarları kontrol edilir.", all.filter(([file]) => file.clean));
+    return page(200, `Sipariş ${code}`, `<h1>Sipariş ${code}</h1><p>${date(order.createdAt)} tarihinde kaydedildi, ${date(order.createdAt + KEEP_SECONDS * 1000)} tarihinde silinir.</p>${items}<script src="/assets/js/siparis-indir.js"></script>`, linkCard(`${new URL(request.url).origin}/siparis/${code}`, code, order.files));
   }
 
-  const file = /^\d$/.test(index) ? order.files[Number(index)] : null;
+  const file = /^\d{1,2}$/.test(index) ? order.files[Number(index)] : null;
   if (!file) return missing();
   const content = await env.SIPARISLER.get(`f:${code}:${index}`, "stream");
   if (!content) return missing();
