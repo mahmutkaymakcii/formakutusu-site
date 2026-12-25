@@ -51,7 +51,7 @@
       card.className = "wizard-model";
       card.innerHTML = `<input type="radio" name="model-pick" value="${model.code}"${model.code === selectedModel ? " checked" : ""}>
         <canvas width="180" height="200" aria-hidden="true"></canvas>
-        <strong>${escape(model.name)}</strong><small>${model.code}</small><span>300₺'den · En az 5 adet</span>`;
+        <strong>${escape(model.name)}</strong><small>${model.code}</small><span>300₺'den başlar</span>`;
       thumbs.set(model.code, card.querySelector("canvas"));
       return card;
     }));
@@ -141,7 +141,7 @@
     const all = form.orderApi?.validate() || [];
     if (n === 2) return form.orderApi?.validateDesign() || [];
     if (n === 3) return all.filter((error) => UPLOAD_LABELS.some((label) => error.startsWith(label)));
-    if (n === 4) return all.filter((error) => /oyuncu|satırda/.test(error));
+    if (n === 4) return all.filter((error) => /satırda|adet|çorap/i.test(error) && !UPLOAD_LABELS.some((label) => error.startsWith(label)));
     return [];
   }
   function showErrors(n, errors) {
@@ -199,10 +199,12 @@
         return [upload.querySelector(".order-upload__field > span").textContent, value];
       }),
       ...(mode === "upload" ? [["Tasarım dosyaları", [...el("design").files].map((f) => f.name).join(", ")]] : []),
-      ...(calc.kit ? [["Şort rengi", checked("shorts-color")?.dataset.label], ...(sport !== "voleybol" ? [["Şort logosu", el("shorts-logo").checked ? "Var" : "Yok"], ["Şort numarası", el("shorts-number").checked ? "Var" : "Yok"]] : [])] : []),
-      ...(calc.socks ? [["Çorap rengi", checked("socks")?.dataset.label]] : []),
+      ...(calc.kit + calc.full + calc.shorts ? [["Şort rengi", checked("shorts-color")?.dataset.label], ...(sport !== "voleybol" ? [["Şort logosu", el("shorts-logo").checked ? "Var" : "Yok"], ["Şort numarası", el("shorts-number").checked ? "Var" : "Yok"]] : [])] : []),
+      ...(calc.shorts ? [["Ek tek şort", `${calc.shorts} adet`]] : []),
+      ...(el("extra-socks").value > 0 ? [["Ek çorap", `${el("extra-socks").value} çift`]] : []),
+      ...(calc.socks + calc.full ? [["Çorap rengi", checked("socks")?.dataset.label]] : []),
       ...(calc.keepers ? [["Kaleci forması rengi", checked("keeper-color")?.dataset.label]] : []),
-      ["Toplam forma", `${calc.qty} adet`],
+      ["Toplam forma", `${calc.shirts} adet`],
       ["Toplam tutar", formatTL(calc.total)],
     ];
     box.innerHTML = `<h3>Oyuncu listesi</h3>

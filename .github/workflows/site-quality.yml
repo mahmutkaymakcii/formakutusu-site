@@ -32,7 +32,7 @@ jobs:
           node --check tools/audit-site.cjs
           node --check tools/audit-link-graph.cjs
           node --check assets/js/site.js
-          node --test tools/roster-import.test.cjs tools/commerce.test.cjs tools/price-transfer.test.cjs
+          node --test tools/roster-import.test.cjs tools/commerce.test.cjs tools/price-transfer.test.cjs tools/orders.test.mjs
 
       - name: Build and normalize site
         run: |

@@ -6,6 +6,14 @@ const tl = n => `${n.toLocaleString("tr-TR")}₺`;
 const kitPrice = COMMERCE.shirt + COMMERCE.shorts;
 const fullPrice = kitPrice + COMMERCE.socks;
 
+// Adet ve ödeme kuralları tek yerde: sayfalardaki tüm minimum metinleri buradan gelir.
+const MIN_SHORT = `Set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`;
+const MIN_TEXT = `Futbol ve basketbolda forma + şort veya forma + şort + çorap setleri en az ${COMMERCE.minSet}, yalnızca üst forma veya yalnızca şort en az ${COMMERCE.minSingle} adetten başlar. Voleybolda en az ${COMMERCE.minVolleyball} adet yeterlidir.`;
+const MIXED_TEXT = "Aynı branşta karışık sipariş verebilirsin; örneğin 4 forma + şort ve 3 tek üst forma birlikte hazırlanır.";
+const SOCKS_TEXT = "Çorap tek başına satılmaz, forma veya set siparişine eklenir. Çorap adedi forma adedinden az, eşit veya fazla olabilir.";
+const PAYMENT_TEXT = "Ödeme Havale / EFT ile yapılır.";
+const minimumLabel = (sport) => (sport === "voleybol" ? `En az ${COMMERCE.minVolleyball} adet` : `Set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adet`);
+
 const root = path.resolve(__dirname, "..");
 const models = JSON.parse(
   fs.readFileSync(path.join(root, "assets", "data", "models.json"), "utf8"),
@@ -152,7 +160,7 @@ function header(routePath) {
   <section class="service-strip" aria-label="Hizmet özeti">
     <div class="container service-strip__inner">
       <span>Türkiye geneli gönderim</span>
-      <span>Minimum 5 adet üretim</span>
+      <span>${MIN_SHORT}</span>
       <span>Ücretsiz tasarım desteği</span>
       <span>İsim, numara ve logo uygulaması</span>
     </div>
@@ -188,15 +196,13 @@ function header(routePath) {
   </header>`;
 }
 
-function mobileCtaBar(type) {
-  if (type === "whatsapp") {
-    // Satış sayfaları: biri tasarıma, biri WhatsApp'a. Üstteki butonlar görünürken gizlenir (site.js initSalesCta).
-    return `<nav class="mobile-cta mobile-cta--pair mobile-cta--wa" aria-label="Hızlı işlemler" data-sales-cta><a class="mobile-cta__primary" href="/forma-tasarla/">Formanı Tasarla <span aria-hidden="true">✎</span></a><a class="mobile-cta__secondary" href="${whatsappUrl("Merhaba, takımımız için forma teklifi almak istiyorum.")}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8.5 8.5c.3 2.9 2.1 5 5 6.3l1.3-1.3 2 1-.5 1.6c-4.2.2-8.3-3.9-8-8.1l1.6-.5 1 2-1.4 1"/></svg> WhatsApp</a></nav>`;
-  }
-  return `<nav class="mobile-cta mobile-cta--pair" aria-label="Hızlı işlemler"><a class="mobile-cta__primary" href="/forma-tasarla/">Tasarla <span aria-hidden="true">→</span></a><a class="mobile-cta__secondary" href="/teklif/">Fiyatları Gör</a></nav>`;
+// Mobil sabit çubuk: her sayfada biri tasarıma, biri WhatsApp destek hattına gider. Satış sayfalarında
+// üstteki butonlar görünürken gizlenir (site.js initSalesCta).
+function mobileCtaBar(message, hideOnHero) {
+  return `<nav class="mobile-cta mobile-cta--pair mobile-cta--wa" aria-label="Hızlı işlemler"${hideOnHero ? " data-sales-cta" : ""}><a class="mobile-cta__primary" href="/forma-tasarla/">Formanı Tasarla <span aria-hidden="true">✎</span></a><a class="mobile-cta__secondary" href="${whatsappUrl(message || "Merhaba, takımımız için forma teklifi almak istiyorum.")}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8.5 8.5c.3 2.9 2.1 5 5 6.3l1.3-1.3 2 1-.5 1.6c-4.2.2-8.3-3.9-8-8.1l1.6-.5 1 2-1.4 1"/></svg> WhatsApp</a></nav>`;
 }
 
-function footer(mobileCta) {
+function footer(ctaMessage, hideCtaOnHero) {
   return `
   <footer class="site-footer">
     <div class="container site-footer__grid">
@@ -243,7 +249,7 @@ function footer(mobileCta) {
       <a href="/iletisim/">İletişim</a>
     </div>
   </footer>
-  ${mobileCtaBar(mobileCta)}`;
+  ${mobileCtaBar(ctaMessage, hideCtaOnHero)}`;
 }
 
 function pageShell({
@@ -255,7 +261,8 @@ function pageShell({
   pageClass = "",
   preloadImage = "",
   scripts = [],
-  mobileCta = "",
+  ctaMessage = "",
+  hideCtaOnHero = false,
 }) {
   const canonical = `${site.origin}${routePath}`;
   const fullTitle = title.includes("Forma Kutusu")
@@ -309,7 +316,7 @@ function pageShell({
   <main id="main-content">
     ${body}
   </main>
-  ${footer(mobileCta)}
+  ${footer(ctaMessage, hideCtaOnHero)}
 </body>
 </html>
 `;
@@ -463,13 +470,13 @@ function finalCta(title = "Takımına yakışan formayı birlikte hazırlayalım
 // ---- SEO satış sayfası ortak bloğu ----
 // Sıra: satış girişi (H1 + 4 forma görseli + butonlar) → fiyat kartları → popüler modeller
 // → teslim edilen takımlar → [ekstra] → "Devamını oku" SEO metni → SSS → son çağrı.
-// Mobilde sabit WhatsApp çubuğu pageShell({ mobileCta: "whatsapp" }) ile gelir.
+// Mobildeki sabit çubuk hero butonları görünürken gizlenir: pageShell({ hideCtaOnHero: true }).
 const salesPrices = [
-  ["Forma", tl(COMMERCE.shirt), "Tek üst forma"],
-  ["Forma + Şort", tl(kitPrice), "En çok tercih edilen"],
-  ["Forma + Şort + Çorap", tl(fullPrice), "Komple takım"],
-  ["Tek Şort", tl(COMMERCE.shorts), "Ayrı şort siparişi", "extra"],
-  ["Çorap", tl(COMMERCE.socks), "Ayrı çorap siparişi", "extra"],
+  ["Tek Üst Forma", tl(COMMERCE.shirt), `En az ${COMMERCE.minSingle} adet`],
+  ["Forma + Şort", tl(kitPrice), `En az ${COMMERCE.minSet} adet`],
+  ["Forma + Şort + Çorap", tl(fullPrice), `En az ${COMMERCE.minSet} adet`],
+  ["Tek Şort", tl(COMMERCE.shorts), `En az ${COMMERCE.minSingle} adet`, "extra"],
+  ["Tek Çorap", tl(COMMERCE.socks), "Forma siparişine eklenir", "extra"],
 ];
 
 const salesDeliveredItems = [
@@ -485,7 +492,7 @@ function modelsById(ids) {
   return ids.map((id) => models.find((model) => model.id === id)).filter(Boolean);
 }
 
-function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, whatsappMessage, afterModels = "", seoTitle, seoHtml, faqHtml }) {
+function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, whatsappMessage, afterModels = "", seoTitle, seoHtml, faqHtml, titles = {} }) {
   const wa = whatsappUrl(whatsappMessage);
   const heroImages = heroModels
     .map((model, index) => {
@@ -502,7 +509,7 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
             <p class="eyebrow">${escapeHtml(eyebrow)}</p>
             <h1>${escapeHtml(h1)}</h1>
             <p class="lead">${escapeHtml(lead)}</p>
-            <ul class="sales-hero__facts" aria-label="Öne çıkanlar"><li>Ücretsiz tasarım</li><li>5–7 iş günü üretim</li><li>Min. 5 adet</li></ul>
+            <ul class="sales-hero__facts" aria-label="Öne çıkanlar"><li>Ücretsiz tasarım</li><li>5–7 iş günü üretim</li><li>${MIN_SHORT}</li></ul>
             <div class="button-row" data-sales-hero-actions>
               <a class="button sales-hero__wa" href="${wa}" target="_blank" rel="noopener noreferrer">WhatsApp’tan Teklif Al</a>
               <a class="button button--ghost" href="#modeller">Modelleri Gör</a>
@@ -512,19 +519,19 @@ function salesLandingBody({ crumbs, eyebrow, h1, lead, heroModels, gridModels, w
         </div>
       </section>
       <section class="sales-prices" aria-labelledby="sales-prices-title"><div class="container">
-        <div class="section-intro"><p class="eyebrow">Fiyatlar</p><h2 id="sales-prices-title">Adet başı net fiyat.</h2></div>
+        <div class="section-intro"><p class="eyebrow">Fiyatlar</p><h2 id="sales-prices-title">${escapeHtml(titles.prices || "Adet başı net fiyat.")}</h2></div>
         <div class="pricing-grid sales-prices__grid">${salesPrices
           .map(([label, price, note, kind]) => `<article class="price-card${kind ? ` price-card--${kind}` : ""}"><p>${escapeHtml(label.toLocaleUpperCase("tr-TR"))}</p><strong>${price}</strong><small>${escapeHtml(note)}</small></article>`)
           .join("")}</div>
-        <p class="sales-prices__note">Minimum 5 adet · Tasarım onayından sonra 5–7 iş günü üretim · Kaleci forması +50₺ · <a href="/teklif/">Tüm fiyat detayları</a></p>
+        <p class="sales-prices__note">Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet · Aynı branşta karışık sipariş verilebilir · Kaleci forması +50₺ · Ödeme: Havale / EFT · Tasarımı görmeden üretime geçmiyoruz · <a href="/teklif/">Tüm fiyat detayları</a></p>
       </div></section>
       <section class="models-section sales-models" id="modeller"><div class="container">
-        ${sectionIntro("Popüler modeller", "Takımların en çok seçtiği modeller.", "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
+        ${sectionIntro("Popüler modeller", titles.models || "Takımların en çok seçtiği modeller.", "Renkleri, logo, isim ve numarayı takımına göre uyarlıyoruz.")}
         ${modelGrid(gridModels)}
         <div class="section-action"><a class="button button--ghost" href="/modeller/">Tüm Modeller</a></div>
       </div></section>
       <section class="sales-delivered" aria-labelledby="sales-delivered-title"><div class="container">
-        <div class="section-intro"><p class="eyebrow">Teslim edilen takımlar</p><h2 id="sales-delivered-title">Tasarımdan sahaya.</h2><p>Forma Kutusu ile hazırlanıp teslim edilen gerçek takım formaları.</p></div>
+        <div class="section-intro"><p class="eyebrow">Teslim edilen takımlar</p><h2 id="sales-delivered-title">${escapeHtml(titles.delivered || "Tasarımdan sahaya.")}</h2><p>Forma Kutusu ile hazırlanıp teslim edilen gerçek takım formaları.</p></div>
         <div class="sales-delivered__grid">${salesDeliveredItems
           .map(([src, alt, width, height]) => `<button class="sales-delivered__item" type="button" data-gallery-item="${src}" data-gallery-alt="${escapeHtml(alt)}"><img src="${src}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" loading="lazy"></button>`)
           .join("")}</div>
@@ -567,7 +574,7 @@ function writePage(routePath, options) {
 const homeFaq = [
   [
     "Minimum kaç adet sipariş verebilirim?",
-    "Üretim en az 5 adet forma ile başlar. Ürün fiyatlarını Fiyatlar sayfasında inceleyebilirsin.",
+    `${MIN_TEXT} ${MIXED_TEXT}`,
   ],
   [
     "Modelin renkleri değiştirilebilir mi?",
@@ -608,7 +615,7 @@ writePage("/", {
             <a class="button button--ghost" href="/teklif/">Fiyatları Gör</a>
           </div>
           <ul class="hero__proof" aria-label="Hizmet özellikleri">
-            <li><strong>5+</strong><span>adet üretim</span></li>
+            <li><strong>5+</strong><span>adet set üretimi</span></li>
             <li><strong>Ücretsiz</strong><span>tasarım desteği</span></li>
             <li><strong>Onaylı</strong><span>üretim başlangıcı</span></li>
           </ul>
@@ -761,6 +768,7 @@ const categoryConfig = {
     copy: "Halı saha ekipleri, okul takımları, turnuva kadroları ve kulüpler için modelden siparişe uzanan sade bir akış.",
     image: { src: "/assets/models/fk-007.webp", alt: "FK-007 özel futbol forma ve şort modeli", width: 1000, height: 1250 },
     faq: [
+      ["Futbol forması en az kaç adet yaptırılır?", `Forma + şort veya forma + şort + çorap setleri en az ${COMMERCE.minSet}, tek üst forma en az ${COMMERCE.minSingle} adetten başlar. ${MIXED_TEXT}`],
       ["Futbol formalarına isim ve numara eklenebilir mi?", "İsim, numara, logo ve sponsor bilgileri tasarım aşamasında modele uygulanabilir."],
       ["Kaleci forması da hazırlanabilir mi?", "Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta; ihtiyacı WhatsApp mesajında belirt."],
       ["Forma ve şort birlikte planlanabilir mi?", "Evet. Forma + şort fiyatı 450₺’dir."],
@@ -776,6 +784,7 @@ const categoryConfig = {
     copy: "Basketbol forma ve şort modellerini kodla seç; takım renklerini, logoyu ve oyuncu listesini sipariş görüşmesine ekle.",
     image: { src: "/assets/models/fk-b-004.webp", alt: "FK-B-004 özel basketbol forma ve şort modeli", width: 640, height: 800 },
     faq: [
+      ["Basketbol forması en az kaç adet yaptırılır?", `Forma + şort setleri en az ${COMMERCE.minSet}, tek üst forma en az ${COMMERCE.minSingle} adetten başlar; 5 kişilik bir kadro set olarak sipariş verebilir.`],
       ["Basketbol forması ve şortu birlikte hazırlanır mı?", "Evet. Forma + şort fiyatı 450₺’dir; adet ve beden dağılımı WhatsApp görüşmesinde belirtilir."],
       ["Oyuncu isim ve numaraları nasıl iletilir?", "Takım listesi CSV veya Excel dosyasıyla hazırlanabilir ve WhatsApp görüşmesine eklenebilir."],
       ["Çocuk ve yetişkin bedenleri aynı siparişte olabilir mi?", "Beden dağılımı sipariş öncesinde teyit edilerek takım listesine işlenir."],
@@ -791,6 +800,7 @@ const categoryConfig = {
     copy: "Okul, turnuva ve kulüp takımları için voleybol modellerini incele; beden dağılımını ve oyuncu bilgilerini düzenli biçimde paylaş.",
     image: { src: "/assets/models/fk-v-002.webp", alt: "FK-V-002 özel voleybol forma modeli", width: 640, height: 800 },
     faq: [
+      ["Voleybol forması en az kaç adet yaptırılır?", `Voleybolda en az ${COMMERCE.minVolleyball} adet sipariş verebilirsin.`],
       ["Voleybol modellerinin renkleri değiştirilebilir mi?", "Seçilen model takım renkleri ve kimlik öğelerine göre tasarım aşamasında düzenlenebilir."],
       ["Takım listesini dosya olarak gönderebilir miyim?", "Evet. Oyuncu adı, numarası ve bedeni için hazırlanan şablonu kullanabilirsin."],
       ["Üretimden önce tasarım onayı alınır mı?", "Onaylanan tasarım olmadan üretime başlanmaz."],
@@ -1111,7 +1121,7 @@ function designWizard() {
 
           <section class="wizard__step" data-step="2" aria-label="Model seçimi" hidden>
             <h2 class="wizard__title">Modelini seç</h2>
-            <p class="wizard__lead">Fiyat 300₺'den başlar · En az 5 adet · Kumaş: Poly Mesh</p>
+            <p class="wizard__lead">Fiyat 300₺'den başlar · <span data-min-rule>${MIN_SHORT}</span> · Kumaş: Poly Mesh</p>
             <p class="order-form__hint" data-ref-note hidden></p>
             <div class="pattern-tabs" role="tablist" aria-label="Model türü">
               <button type="button" role="tab" data-pattern-mode="color" aria-selected="true">Renkli modeller</button>
@@ -1170,7 +1180,8 @@ function designWizard() {
               ${section("Ana renk", `<div data-palette="main-color"></div>`, ' data-color-only data-focus="takim" open')}
               ${section("Desen rengi", `<div data-palette="accent-color"></div>`, ' data-color-only data-focus="takim"')}
               <p class="order-form__hint wizard__fixed-note" data-gallery-note hidden>Hazır desenlerin renkleri sabittir. Renkleri değiştirmek için 2. adımda <strong>Renkli modeller</strong>den seç.</p>
-              ${section("Şort", `${orderSelect("scope", "Ürün", [["takim", "Forma + şort"], ["ust", "Tek üst forma"]])}
+              ${section("Ürün ve şort", `${orderSelect("scope", "Ürün", [["ust", "Tek üst forma"], ["takim", "Forma + şort"], ["komple", "Forma + şort + çorap"]]).replace('value="takim"', 'value="takim" selected')}
+                <p class="order-form__hint" data-min-rule>${MIN_SHORT}</p>
                 <div data-order-shorts>
                   <div class="order-field" role="radiogroup" aria-label="Şort rengi">
                     <span>Şort rengi</span>
@@ -1211,12 +1222,18 @@ function designWizard() {
             <div class="wizard__players">
               <div>
                 <h2 class="wizard__title">Oyuncu bilgileri</h2>
-                <p class="wizard__lead">Her oyuncu için isim, numara ve beden gir. Kaleci, şort ve çorap oyuncu bazında seçilir.</p>
+                <p class="wizard__lead">Her oyuncu için isim, numara ve beden gir. Kaleci, şort ve çorap oyuncu bazında seçilir; aynı siparişte setli ve yalnızca üst forma alan oyuncular birlikte olabilir.</p>
                 <div class="order-roster wizard-roster" data-order-roster></div>
                 <div class="wizard-roster__foot">
                   <p class="wizard-roster__count" data-roster-count></p>
                   <button type="button" class="button wizard-roster__add" data-roster-add>+ Oyuncu ekle</button>
                 </div>
+                <fieldset class="wizard-extras">
+                  <legend>Ek ürünler <small>(isteğe bağlı)</small></legend>
+                  <label class="order-field"><span>Ek tek şort <small>(adet, +150₺)</small></span><input type="number" name="extra-shorts" min="0" max="${COMMERCE.maxQty}" step="1" value="0" inputmode="numeric"></label>
+                  <label class="order-field"><span>Ek çorap <small>(çift, +50₺)</small></span><input type="number" name="extra-socks" min="0" max="${COMMERCE.maxSocks}" step="1" value="0" inputmode="numeric"></label>
+                  <p class="order-form__hint">Listedeki oyunculara ek olarak hazırlanır. Ek şortların bedenlerini sipariş notuna yaz.</p>
+                </fieldset>
               </div>
               <aside class="wizard-side">
                 <h3>Sipariş özeti</h3>
@@ -1235,7 +1252,7 @@ function designWizard() {
 
           <section class="wizard__step" data-step="5" aria-label="Sipariş" hidden>
             <h2 class="wizard__title">Sipariş özeti</h2>
-            <p class="wizard__lead">Siparişi gönderdiğinde detaylı özet WhatsApp sohbetimize gelir. Tasarım görselini indirip sohbete ekleyebilirsin.</p>
+            <p class="wizard__lead">Siparişi gönderdiğinde logoların ve tasarım görselin bir sipariş koduyla kaydedilir; özet ve dosya bağlantısı WhatsApp mesajına eklenir.</p>
             <div class="wizard-review" data-wizard-review></div>
             <label class="order-field"><span>Sipariş notu <small>(isteğe bağlı)</small></span><textarea name="order-note" rows="3" maxlength="500" placeholder="Teslim tarihi, özel istekler…"></textarea></label>
             <div class="order-form__summary">
@@ -1243,13 +1260,14 @@ function designWizard() {
                 <li>Ücretsiz tasarım desteği</li>
                 <li>Onayın olmadan üretime geçilmez</li>
                 <li>Onaydan sonra 5–7 iş günü üretim</li>
+                <li>Ödeme: Havale / EFT</li>
               </ul>
               <p class="order-form__errors" data-order-errors role="alert" hidden></p>
               <div class="wizard__actions">
                 <button type="button" class="button button--ghost" data-wizard-download><span aria-hidden="true">↓</span> Tasarımı indir</button>
                 <button class="button order-form__submit" type="submit"><span aria-hidden="true">◉</span> Siparişi WhatsApp'tan gönder</button>
               </div>
-              <p class="order-form__hint" data-order-status aria-live="polite">Sipariş mesajı doğrudan WhatsApp sohbetimize gelir. Logoları ve tasarım görselini mesajı gönderdikten sonra sohbete eklemen yeterli. Dosyalar bu siteye yüklenmez.</p>
+              <p class="order-form__hint" data-order-status aria-live="polite">Gönderdiğinde logoların ve tasarım görselin 180 gün saklanır, sonra silinir; yalnızca sipariş bağlantısını bilen açabilir. Oyuncu listesi siteye kaydedilmez, WhatsApp mesajında kalır. <a href="/kvkk-ve-gizlilik/">Gizlilik notu</a></p>
               <a class="order-form__prices" href="/teklif/#fiyatlar">Fiyatları ve teslimat koşullarını gör</a>
             </div>
             ${nav(5)}
@@ -1277,14 +1295,18 @@ for (const model of models) {
   const related = models
     .filter((candidate) => candidate.sport === model.sport && candidate.id !== model.id)
     .slice(0, 3);
-  const description = `${model.id} ${config.singular.toLocaleLowerCase("tr-TR")}: ${model.colors}, ${model.pattern}. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, 5–7 iş günde üretim.`;
   // Aranabilir ad: kod + renk/desen + branş (ör. "FK-001 Turkuaz Dalga Desenli Futbol Forması")
   const heading = `${model.id} ${model.label} ${config.label} Forması`;
+  const minimum = minimumLabel(model.sport);
+  const isVolleyball = model.sport === "voleybol";
+  const description = `${model.id} ${`${model.label} ${config.label} Forması`.toLocaleLowerCase("tr-TR")}: ${isVolleyball ? `${COMMERCE.minVolleyball} adetten` : `şortlu set ${COMMERCE.minSet}, tek üst ${COMMERCE.minSingle} adetten`}. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım.`;
+  const offerMessage = `Merhaba, ${model.id} (${config.label}) modeli için teklif almak istiyorum.\nÜrün: ${isVolleyball ? "tek üst forma" : "forma + şort"}\nAdet: ${COMMERCE.minSet}`;
 
   writePage(route, {
     title: heading,
     description,
     pageClass: "product-page",
+    ctaMessage: offerMessage,
     preloadImage: model.image,
     schemas: [
       breadcrumbSchema([
@@ -1303,7 +1325,7 @@ for (const model of models) {
         url: `${site.origin}${route}`,
         brand: { "@type": "Brand", name: site.name },
         additionalProperty: [
-          { "@type": "PropertyValue", name: "Minimum sipariş", value: "5 adet" },
+          { "@type": "PropertyValue", name: "Minimum sipariş", value: minimum },
           {
             "@type": "PropertyValue",
             name: "Kişiselleştirme",
@@ -1362,40 +1384,49 @@ for (const model of models) {
             <h1>${escapeHtml(heading)}</h1>
             <p class="lead">${escapeHtml(model.summary)}</p>
             <p class="product-detail__story">${escapeHtml(model.story)}</p>
-            <div class="product-detail__pricing"><span>Fiyatlandırma</span><strong>Üst forma 300₺</strong><small>Forma + şort 450₺ · Forma + şort + çorap 500₺ · Tek şort 150₺ · Çorap 50₺</small></div>
+            <div class="product-detail__pricing"><span>Fiyatlandırma</span><strong>Üst forma 300₺</strong><small>Forma + şort 450₺ · Forma + şort + çorap 500₺ · Tek şort 150₺ · Tek çorap 50₺ · Ödeme: Havale / EFT</small></div>
             <dl class="product-detail__facts">
               <div><dt>Model kodu</dt><dd>${model.id}</dd></div>
               <div><dt>Branş</dt><dd>${escapeHtml(config.label)}</dd></div>
-              <div><dt>Minimum sipariş</dt><dd>5 adet</dd></div>
+              <div><dt>Minimum sipariş</dt><dd>${minimum}</dd></div>
               <div><dt>Ürün kapsamı</dt><dd>${escapeHtml(config.scope)}</dd></div>
             </dl>
-            <div class="product-detail__design"><a class="button" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle formanı tasarla →</a><p>Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında 5 adımda tamamla. Model kodu siparişine eklenir.</p></div>
+            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında 5 adımda tamamla. Model kodu siparişine eklenir.</p></div>
             <p class="product-detail__note">Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta. İmalat süresi tasarım onayından sonra 5–7 iş günüdür.</p>
             <div class="product-detail__accordions">
-              <details open><summary>Model ve ürün bilgileri</summary><div><ul><li>Model kodu: ${model.id}</li><li>Branş: ${escapeHtml(config.label)}</li><li>Ürün kapsamı: ${escapeHtml(config.scope)}</li><li>Minimum üretim: 5 adet</li></ul></div></details>
+              <details open><summary>Model ve ürün bilgileri</summary><div><ul><li>Model kodu: ${model.id}</li><li>Branş: ${escapeHtml(config.label)}</li><li>Ürün kapsamı: ${escapeHtml(config.scope)}</li><li>Minimum sipariş: ${minimum}</li></ul></div></details>
               <details><summary>Kişiselleştirme seçenekleri</summary><div><ul><li>Takım renkleri</li><li>Logo ve sponsor</li><li>Oyuncu ismi ve forma numarası</li><li>Beden dağılımı</li></ul></div></details>
               <details><summary>Üretim ve teslimat süreci</summary><div><p>Tasarım onaylandıktan sonra imalat 5–7 iş günü sürer. Ardından sipariş kargoyla Türkiye geneline gönderilir; kargo süresi buna dahil değildir.</p></div></details>
               <details><summary>Beden ve bakım bilgisi</summary><div><p>Çocuk ve yetişkin beden seçenekleri ile kullanılacak ürüne uygun bakım talimatları sipariş öncesinde doğrulanır.</p></div></details>
               <details><summary>Ürün açıklaması</summary><div><p>${escapeHtml(model.summary)} Görseldeki model takım renklerine ve kimlik öğelerine göre yeniden ele alınabilir.</p></div></details>
             </div>
-            <div class="product-detail__trust" aria-label="Sipariş avantajları"><span>5+ minimum üretim</span><span>Ücretsiz tasarım desteği</span><span>Tasarım onayı</span></div>
+            <div class="product-detail__trust" aria-label="Sipariş avantajları"><span>${minimum}</span><span>Ücretsiz tasarım desteği</span><span>Tasarım onayı</span></div>
           </div>
+        </div>
+      </section>
+      <section class="content-band">
+        <div class="container content-band__grid">
+          <div><p class="eyebrow">Adet ve ödeme</p><h2>Bu modelle kaç adetten sipariş verilir?</h2></div>
+          <ul class="check-list">${(isVolleyball
+            ? [`Voleybol formaları en az ${COMMERCE.minVolleyball} adet`]
+            : [`Tek üst forma en az ${COMMERCE.minSingle} adet`, `Forma + şort en az ${COMMERCE.minSet} adet`, `Forma + şort + çorap en az ${COMMERCE.minSet} adet`]
+          ).concat("Aynı branşta karışık sipariş verilebilir", "Çorap, siparişe istediğin adette eklenir", "Ödeme: Havale / EFT").map((item) => `<li>${item}</li>`).join("")}</ul>
         </div>
       </section>
       <section class="product-information">
         <div class="container">
-          ${sectionIntro("Ürün bilgileri", "Modeli takımına göre tamamla.", "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
+          ${sectionIntro("Ürün bilgileri", `${model.id} modelini takım renklerine uyarla`, "Görseldeki tasarım başlangıç noktasıdır; uygulama ayrıntıları sipariş ve tasarım onayı sırasında netleşir.")}
           <div class="product-information__grid">
-            <article><span>01</span><h2>Renk uyarlama</h2><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p></article>
-            <article><span>02</span><h2>Takım kimliği</h2><p>Arma, sponsor, oyuncu ismi ve forma numarası tasarıma eklenebilir.</p></article>
-            <article><span>03</span><h2>Beden planı</h2><p>Oyuncu listesi ve beden dağılımı üretim onayından önce birlikte kontrol edilir.</p></article>
-            <article><span>04</span><h2>Tasarım onayı</h2><p>Hazırlanan takım görünümü onaylanmadan üretime başlanmaz.</p></article>
+            <article><span>01</span><h3>Renk uyarlama</h3><p>Model, takımının ana ve yardımcı renklerine göre yeniden düzenlenebilir.</p></article>
+            <article><span>02</span><h3>Takım kimliği</h3><p>Arma, sponsor, oyuncu ismi ve forma numarası tasarıma eklenebilir.</p></article>
+            <article><span>03</span><h3>Beden planı</h3><p>Oyuncu listesi ve beden dağılımı üretim onayından önce birlikte kontrol edilir.</p></article>
+            <article><span>04</span><h3>Tasarım onayı</h3><p>Hazırlanan takım görünümü onaylanmadan üretime başlanmaz.</p></article>
           </div>
         </div>
       </section>
       <section class="product-order">
         <div class="container product-order__grid">
-          <div><p class="eyebrow">Nasıl sipariş verilir?</p><h2>Dört kısa adımda ilerle.</h2><p>Model kodu hazır olduğu için sipariş görüşmesi daha hızlı ve anlaşılır ilerler.</p></div>
+          <div><p class="eyebrow">Nasıl sipariş verilir?</p><h2>${model.id} nasıl sipariş edilir?</h2><p>Model kodu hazır olduğu için sipariş görüşmesi daha hızlı ve anlaşılır ilerler.</p></div>
           <ol>
             <li><span>1</span><div><strong>Modeli seç</strong><p>${model.id} kodunu WhatsApp mesajına ekle.</p></div></li>
             <li><span>2</span><div><strong>Takım detaylarını paylaş</strong><p>Renk, logo, sponsor, isim, numara ve beden bilgilerini hazırla.</p></div></li>
@@ -1406,7 +1437,7 @@ for (const model of models) {
       </section>
       <section class="product-faq">
         <div class="container product-faq__grid">
-          ${sectionIntro("Sık sorulanlar", `${model.id} hakkında merak edilenler.`, "Ürüne ve güncel üretim planına göre değişebilecek bilgiler sipariş görüşmesinde doğrulanır.")}
+          ${sectionIntro("Sık sorulanlar", `${model.id} hakkında merak edilenler`, "Ürüne ve güncel üretim planına göre değişebilecek bilgiler sipariş görüşmesinde doğrulanır.")}
           <div class="faq-list">
             <details open><summary>Bu modelin renkleri değiştirilebilir mi?</summary><div><p>Evet. Model takımının ana ve yardımcı renklerine göre tasarım aşamasında yeniden düzenlenebilir.</p></div></details>
             <details><summary>İsim, numara, logo ve sponsor eklenebilir mi?</summary><div><p>Evet. Oyuncu ismi, forma numarası, takım arması ve sponsor görselleri tasarım onayına eklenebilir.</p></div></details>
@@ -1416,7 +1447,7 @@ for (const model of models) {
       </section>
       <section class="product-related">
         <div class="container">
-          ${sectionIntro("Daha fazla model", `Diğer ${config.label.toLocaleLowerCase("tr-TR")} modellerini incele.`, "Aynı branştaki farklı çizgileri karşılaştır ve takımına en uygun başlangıç modelini seç.")}
+          ${sectionIntro("Daha fazla model", `Benzer ${config.label.toLocaleLowerCase("tr-TR")} forması modelleri`, "Aynı branştaki farklı çizgileri karşılaştır ve takımına en uygun başlangıç modelini seç.")}
           ${modelGrid(related)}
           <div class="section-action"><a class="button button--ghost" href="${config.categoryRoute}">Tüm ${escapeHtml(config.label)} Modelleri</a></div>
         </div>
@@ -1444,7 +1475,7 @@ const servicePages = [
       ["Forma ve şort", "Ürün kapsamı ve adetler sipariş öncesinde netleştirilir."],
     ],
     faq: [
-      ["Halı saha forması için minimum sipariş kaç adet?", "Üretim en az 5 adet ile başlar."],
+      ["Halı saha forması için minimum sipariş kaç adet?", `Forma + şort setleri en az ${COMMERCE.minSet}, tek üst forma en az ${COMMERCE.minSingle} adetten başlar.`],
       ["Kendi logomuzu kullanabilir miyiz?", "Logo dosyanı WhatsApp görüşmesine ekleyebilirsin; kullanılabilirliği tasarım aşamasında kontrol edilir."],
       ["Forma listesi nasıl hazırlanmalı?", "Oyuncu adı, numarası ve beden sütunlarını içeren takım listesi şablonunu kullanabilirsin."],
     ],
@@ -1484,7 +1515,15 @@ const servicePages = [
       "Forma + şort takımı adet başına 450₺, çorapla birlikte 500₺’dir. Tasarım onayından sonra imalat 5–7 iş günü sürer.",
     ],
     title: "Forma Şort Takımı Yaptırma",
-    description: "Forma şort takımı yaptır: üst ve alt aynı tasarım dilinde; renk, logo, isim ve numara takımına göre. Ücretsiz tasarım, onaydan sonra 5–7 iş günde üretim.",
+    metaTitle: "Forma Şort Takımı Yaptırma | 5 Adetten – Forma Kutusu",
+    description: "Forma + şort veya forma + şort + çorap takımını 5 adetten yaptır. Renk, logo, isim ve numara takımına göre; ücretsiz tasarım, 5–7 iş günde üretim.",
+    titles: { prices: "5 adetten forma + şort + çorap seti", models: "Takımların en çok seçtiği modeller", delivered: "Teslim ettiğimiz takımlar" },
+    faqTitle: "Forma şort takımı hakkında sık sorulanlar",
+    guide: [
+      ["Set fiyatına neler dahil?", "Takımına özel süblimasyon baskı, ücretsiz tasarım, isim, numara, arma ve sponsor yerleşimi set fiyatının içindedir. Hazırlanan görseli onaylamadan üretime geçilmez. Kargo ücreti alıcıya aittir, ödeme Havale / EFT ile yapılır."],
+      ["5, 7 ve 10 kişilik takım için örnek hesap", `5 forma + şort ${tl(5 * kitPrice)}, 7 forma + şort ${tl(7 * kitPrice)}, 10 forma + şort ${tl(10 * kitPrice)} tutar. Çorapla birlikte aynı kadrolar için toplam ${tl(5 * fullPrice)}, ${tl(7 * fullPrice)} ve ${tl(10 * fullPrice)} olur. Bazı oyuncular yalnızca üst forma istiyorsa aynı siparişe eklenebilir: 4 forma + şort ve 3 tek üst forma ${tl(4 * kitPrice + 3 * COMMERCE.shirt)} eder.`],
+      ["Çorap adedi forma adediyle aynı mı olmalı?", "Hayır. Çorap, forma veya set siparişine istediğin adette eklenir. Örneğin 10 forma + şort yanında 1 çift de 14 çift de çorap alabilirsin."],
+    ],
     eyebrow: "Forma + şort",
     heading: "Forma şort takımı yaptırma: üst ve alt aynı takım dilinde.",
     copy: "Deseni seç; logonu, kulüp ismini ve yaka tipini forma tasarla aracında forma ve şort üzerinde anında gör, siparişini oluştur.",
@@ -1499,7 +1538,8 @@ const servicePages = [
     faq: [
       ["Forma ve şort birlikte sipariş edilebilir mi?", "Evet. Forma + şort fiyatını Fiyatlar sayfasında görebilir, siparişi WhatsApp’tan başlatabilirsin."],
       ["Şorta numara eklenebilir mi?", "İhtiyacı WhatsApp mesajında belirt; uygulama tasarım görüşmesinde netleştirilir."],
-      ["Forma ve şort fiyatı nedir?", "Forma + şort fiyatı 450₺’dir."],
+      ["Forma ve şort fiyatı nedir?", "Forma + şort fiyatı 450₺, forma + şort + çorap fiyatı 500₺’dir."],
+      ["En az kaç set sipariş verebilirim?", `Futbol ve basketbolda setler en az ${COMMERCE.minSet} adetten başlar. ${MIXED_TEXT}`],
     ],
     models,
   },
@@ -1561,7 +1601,7 @@ const servicePages = [
           <li><strong>Sipariş Notu:</strong> Teslim tarihi talepleri ve özel istekler belirtilebilir.</li>
           <li><strong>Tasarımı İndir:</strong> Hazırlanan forma tasarımının görseli indirilebilir.</li>
           <li><strong>Siparişi WhatsApp'tan Gönder:</strong> Sipariş bilgileri WhatsApp üzerinden Forma Kutusu ekibine iletilir.</li></ul>
-          <p>Sipariş gönderildiğinde tasarım görseli otomatik olarak eklenmez. İndirilen görsel WhatsApp görüşmesine ayrıca eklenebilir. Sipariş detayları ekip tarafından değerlendirilerek süreç devam ettirilir.</p>`],
+          <p>Sipariş gönderildiğinde yüklenen logolar ve tasarım görseli bir sipariş koduyla kaydedilir, bağlantısı WhatsApp mesajına eklenir. Sipariş detayları ekip tarafından değerlendirilerek süreç devam ettirilir.</p>`],
       ],
     },
     models,
@@ -1592,7 +1632,7 @@ const servicePages = [
     ],
     faq: [
       ["Kaleci forması fiyatı ne kadar?", "Kaleci forması, seçtiğin ürünün fiyatına kaleci başına 50₺ uzun kol farkı eklenerek hesaplanır."],
-      ["Sadece kaleci forması sipariş edebilir miyim?", "Üretim en az 5 adet ile başlar; kaleci formaları genelde takım siparişine eklenir. Farklı bir ihtiyacın varsa WhatsApp'tan yaz."],
+      ["Sadece kaleci forması sipariş edebilir miyim?", `Kaleci formaları genelde takım siparişine eklenir. Yalnızca üst forma siparişi en az ${COMMERCE.minSingle}, forma + şort seti en az ${COMMERCE.minSet} adetten başlar. Farklı bir ihtiyacın varsa WhatsApp'tan yaz.`],
       ["Kaleci formasının rengi farklı olabilir mi?", "Renk ve desen tercihini sipariş notunda belirtebilirsin; tasarım aşamasında netleşir ve onayına sunulur."],
       ["Kaleci şortu da hazırlanır mı?", "Forma + şort seçeneğinde kalecinin şortu da takımla birlikte hazırlanır."],
     ],
@@ -1611,7 +1651,7 @@ const servicePages = [
     guide: [
       ["Çocuk bedenleri", "Sipariş formunda 116, 128, 140, 152 ve 164 çocuk bedenleri ile XS'den 4XL'e yetişkin bedenleri aynı listede seçilebilir. Bu sayede antrenörlerin ve yetişkin oyuncuların formaları da çocuk formalarıyla birlikte hazırlanır. Beden seçerken çocuğun kullandığı benzer bir spor ürününü referans almak en güvenli yoldur; ayrıntılar için <a href=\"/beden-tablosu/\">beden planlama</a> sayfasına bakabilirsin."],
       ["İsim ve numara", "Her oyuncunun adı, numarası ve bedeni takım listesinde tek satırda toplanır. Listeyi sipariş formunda doldurabilir ya da CSV şablonunu indirip hazırlayabilirsin. İsim ve numara, arma ve sponsorla birlikte tasarım aşamasında formaya uygulanır."],
-      ["Fiyat ve minimum adet", "Üretim en az 5 adet ile başlar. Çocuk bedenlerinde fiyat farkı yoktur; yetişkin bedenleriyle aynı fiyatlar geçerlidir: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺, tek şort 150₺, çorap 50₺. Sipariş formu toplam tutarı otomatik hesaplar."],
+      ["Fiyat ve minimum adet", `${MIN_TEXT} Çocuk bedenlerinde fiyat farkı yoktur; yetişkin bedenleriyle aynı fiyatlar geçerlidir: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺, tek şort 150₺, tek çorap 50₺. Sipariş formu toplam tutarı otomatik hesaplar.`],
       ["Okul ve turnuva takımları", "Kalabalık okul kadroları ve turnuvalar için <a href=\"/okul-turnuva-formasi/\">okul ve turnuva forması</a> sayfasındaki planlama önerilerine göz atabilir, tasarımı <a href=\"/forma-tasarla/\">Forma tasarla</a> sayfasında önizleyebilirsin."],
     ],
     image: { src: "/assets/models/fk-001.webp", alt: "Çocuk takımları için özel forma modeli", width: 640, height: 800 },
@@ -1624,7 +1664,7 @@ const servicePages = [
     faq: [
       ["Çocuk forması bedenleri nelerdir?", "Sipariş formunda 116, 128, 140, 152 ve 164 çocuk bedenleri bulunur; yetişkin bedenleri de aynı listede seçilebilir."],
       ["Çocuk forması fiyatı farklı mı?", "Hayır. Çocuk bedenlerinde fiyat farkı yoktur; yetişkin bedenleriyle aynı fiyatlar geçerlidir."],
-      ["Minimum kaç adet çocuk forması sipariş edebilirim?", "Üretim en az 5 adet ile başlar; çocuk ve yetişkin bedenleri bu adede birlikte sayılır."],
+      ["Minimum kaç adet çocuk forması sipariş edebilirim?", `${MIN_TEXT} Çocuk ve yetişkin bedenleri bu adede birlikte sayılır.`],
       ["Futbol okulu için toplu sipariş verebilir miyim?", "Evet. Oyuncu listesini isim, numara ve bedenle hazırlayıp sipariş formuna ekleyebilir ya da WhatsApp'tan iletebilirsin."],
     ],
   },
@@ -1680,7 +1720,7 @@ const servicePages = [
     faq: [
       ["Süblimasyon forma solar mı, baskısı çatlar mı?", "Desen kumaşın içine işlendiği için yüzeyde soyulacak ya da çatlayacak ayrı bir baskı katmanı oluşmaz. Formayı ters çevirerek düşük-orta sıcaklıkta yıkamak renklerin uzun süre canlı kalmasına yardımcı olur."],
       ["Kendi desenimizle süblimasyon forma yaptırabilir miyiz?", "Evet. Desenini Forma tasarla aracında yükleyip formanın üzerinde görebilir ya da WhatsApp’tan gönderebilirsin; tasarım ücretsiz hazırlanır ve onayına sunulur."],
-      ["Minimum kaç adet sipariş verebilirim?", "Üretim en az 5 adet ile başlar; çocuk ve yetişkin bedenleri aynı siparişte birlikte sayılır."],
+      ["Minimum kaç adet sipariş verebilirim?", `${MIN_TEXT} Çocuk ve yetişkin bedenleri aynı siparişte birlikte sayılır.`],
       ["Ne kadar sürede teslim edilir?", "İmalat, tasarım onayından sonra 5–7 iş günü sürer; kargo süresi buna dahil değildir."],
     ],
   },
@@ -1701,7 +1741,7 @@ const servicePages = [
       "<a href=\"/\">Forma yaptırma</a> sürecinde tasarım tamamen sana kalır: model kataloğundan beğendiğin desenin kodunu seç ya da kendi deseninle başla, adet ve ürün kapsamını belirle, oyuncu listesini hazırla. Tasarım desteği ücretsiz; hazırlanan görseli onaylamadan üretime geçmiyoruz. İmalat, onaydan sonra 5–7 iş günü sürüyor ve siparişler kargoyla gönderiliyor.",
     ],
     guide: [
-      ["İstanbul’da forma fiyatları", "Fiyatlar adet başına: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺, tek şort 150₺, çorap 50₺. Kaleci forması için 50₺ uzun kollu fiyat farkı eklenir. Üretim en az 5 adet ile başlar. Ayrıntılar ve örnek hesaplar için <a href=\"/teklif/\">Fiyatlar</a> sayfasına, model seçmek için <a href=\"/modeller/\">Modeller</a> sayfasına bakabilirsin."],
+      ["İstanbul’da forma fiyatları", "Fiyatlar adet başına: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺, tek şort 150₺, tek çorap 50₺. Kaleci forması için 50₺ uzun kollu fiyat farkı eklenir. Forma + şort setleri 5, tek üst forma 7 adetten başlar; voleybolda en az 5 adet yeterlidir. Ayrıntılar ve örnek hesaplar için <a href=\"/teklif/\">Fiyatlar</a> sayfasına, model seçmek için <a href=\"/modeller/\">Modeller</a> sayfasına bakabilirsin."],
       ["Hangi takımlar için?", "<a href=\"/hali-saha-formasi/\">Halı saha forması</a>, <a href=\"/futbol/\">futbol forması</a>, <a href=\"/basketbol/\">basketbol forması</a>, <a href=\"/voleybol/\">voleybol forması</a> ve <a href=\"/okul-turnuva-formasi/\">okul ve turnuva forması</a> siparişlerinde isim, numara, logo ve sponsor bilgileri tasarım aşamasında formaya uygulanır. Kendi desenini kullanmak istersen <a href=\"/forma-tasarla/?desen=kendi\">Formanı Tasarla</a> aracında yükleyip formanın üzerinde anında görebilirsin; ayrıntılar <a href=\"/takima-ozel-forma/\">takıma özel forma</a> sayfasında."],
     ],
     cards: [
@@ -1711,7 +1751,7 @@ const servicePages = [
       ["Tasarım onayı", "Hazırlanan görsel onaylanmadan üretime geçilmez."],
     ],
     faq: [
-      ["İstanbul için minimum forma siparişi kaç adettir?", "Takım üretimi en az 5 adet ile başlar. Ürün fiyatlarını Fiyatlar sayfasında inceleyebilirsin."],
+      ["İstanbul için minimum forma siparişi kaç adettir?", `${MIN_TEXT} Ürün fiyatlarını Fiyatlar sayfasında inceleyebilirsin.`],
       ["İstanbul dışındaki takımlar da sipariş verebilir mi?", "Evet. Siparişler Türkiye genelinde planlanabilir. İmalat tasarım onayından sonra 5–7 iş günü sürer; kargo süresi buna dahil değildir."],
       ["Tasarımı üretimden önce görebilir miyim?", "Evet. Renk, logo, sponsor, isim ve numara detayları kontrol edilip tasarım onayı alınmadan üretime geçilmez."],
     ],
@@ -1745,7 +1785,7 @@ for (const service of servicePages) {
       title: service.title,
       description: service.description,
       pageClass: "service-page",
-      scripts: ["/assets/js/forma-modeller.js?v=20261030b", "/assets/js/forma-onizleme.js?v=20261107a", "/assets/js/forma-sihirbaz.js?v=20261030b", "/assets/js/forma-3d.js?v=20261107a"],
+      scripts: ["/assets/js/forma-modeller.js?v=20261030b", "/assets/js/forma-onizleme.js?v=20261107a", "/assets/js/forma-sihirbaz.js?v=20261224a", "/assets/js/forma-3d.js?v=20261107a"],
       schemas,
       body: `
       ${breadcrumbs(crumbs)}
@@ -1764,7 +1804,7 @@ for (const service of servicePages) {
     description: service.description,
     pageClass: `service-page sales-page${service.pageClass ? ` ${service.pageClass}` : ""}`,
     preloadImage: (service.heroModels || salesHeroModels)[0].image,
-    mobileCta: "whatsapp",
+    hideCtaOnHero: true,
     schemas,
     body: salesLandingBody({
       crumbs,
@@ -1775,6 +1815,7 @@ for (const service of servicePages) {
       gridModels: service.gridModels || salesMixedModels,
       whatsappMessage: `Merhaba, ${service.waTopic || service.title.toLocaleLowerCase("tr-TR")} için teklif almak istiyorum.`,
       afterModels: service.designLink ? designCta(service.designLink) : "",
+      titles: service.titles,
       seoTitle: service.seoTitle || `${service.title} hakkında`,
       seoHtml: serviceSeoHtml(service),
       faqHtml: `<section class="faq-section"><div class="container faq-section__grid">${sectionIntro("Sık sorulanlar", service.faqTitle || service.title, "Sipariş öncesinde en çok ihtiyaç duyulan bilgiler.")}${faqBlock(service.faq)}</div></section>`,
@@ -1798,10 +1839,10 @@ writePage("/nasil-siparis-verilir/", {
     <section class="timeline-section"><div class="container">
       <ol class="timeline">
         <li><span>01</span><div><h2>Branşı ve modeli seç</h2><p>Futbol, basketbol veya voleybol kataloğundan beğendiğin model kodunu not al. Hazır model seçmek zorunlu değil; tasarım yönünü de anlatabilirsin.</p></div></li>
-        <li><span>02</span><div><h2>Ürün kapsamını belirle</h2><p>Yalnızca forma mı, forma ve şort mu istediğini; varsa kaleci ürünü ve ek ihtiyaçları belirt.</p></div></li>
+        <li><span>02</span><div><h2>Ürün kapsamını belirle</h2><p>Tek üst forma mı, forma + şort mu, çoraplı set mi istediğini belirt. ${MIN_TEXT} Aynı branşta karışık sipariş verilebilir.</p></div></li>
         <li><span>03</span><div><h2>Takım listesini hazırla</h2><p>Oyuncu adı, numarası ve bedeni için tek, güncel bir liste kullan. Değişiklikleri farklı mesajlara bölme.</p></div></li>
         <li><span>04</span><div><h2>Logo ve renkleri paylaş</h2><p>Logo, sponsor ve örnek görselleri mümkün olan en temiz dosyalarla ilet. Mobil kameradan çekilmiş dosya da ön değerlendirme için seçilebilir.</p></div></li>
-        <li><span>05</span><div><h2>Tasarımı kontrol et ve onayla</h2><p>İsim, numara, logo, renk ve beden listesini son kez karşılaştır. Tasarım onayından sonra üretim planı netleşir.</p></div></li>
+        <li><span>05</span><div><h2>Tasarımı kontrol et ve onayla</h2><p>İsim, numara, logo, renk ve beden listesini son kez karşılaştır. Tasarım onayından sonra üretim planı netleşir. ${PAYMENT_TEXT}</p></div></li>
       </ol>
     </div></section>
     <section class="download-band"><div class="container download-band__inner"><div><p class="eyebrow">Hazırlık aracı</p><h2>Takım listesi şablonunu kullan.</h2><p>Dosya yalnızca cihazına indirilir; doldurduktan sonra WhatsApp görüşmesine kendin eklersin.</p></div><a class="button" href="/assets/templates/takim-listesi.csv" download>Şablonu İndir</a></div></section>
@@ -1861,10 +1902,13 @@ writePage("/kumas-ve-uretim/", {
 
 const allFaq = [
   ...homeFaq,
+  ["Farklı ürünleri aynı siparişte karıştırabilir miyim?", `Evet, tüm ürünler aynı branştan olduğu sürece. Örneğin 4 forma + şort ve 3 tek üst forma birlikte hazırlanır.`],
+  ["Çorabı tek başına sipariş edebilir miyim?", SOCKS_TEXT],
+  ["Ödeme nasıl yapılıyor?", PAYMENT_TEXT],
   ["Logo için hangi dosya türünü göndermeliyim?", "PNG, JPG veya PDF dosyası ön değerlendirme için seçilebilir. Baskıya uygunluk tasarım görüşmesinde kontrol edilir."],
   ["Takım listesini Excel veya CSV olarak gönderebilir miyim?", "Evet. Dosyayı WhatsApp görüşmesine kendin ekleyebilirsin."],
-  ["Dosyalarımı nasıl gönderebilirim?", "Logo, örnek görsel ve takım listesi dosyalarını WhatsApp görüşmesine kendin ekleyebilirsin."],
-  ["Güncel forma fiyatları nedir?", "Tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺. Ayrı olarak tek şort 150₺, çorap 50₺’dir."],
+  ["Dosyalarımı nasıl gönderebilirim?", "Forma tasarla aracında yüklediğin logolar ve tasarım görselin siparişle birlikte bir sipariş koduyla kaydedilir, bağlantısı WhatsApp mesajına eklenir. Araç dışında hazırladığın dosyaları WhatsApp görüşmesine kendin ekleyebilirsin."],
+  ["Güncel forma fiyatları nedir?", "Tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺. Ayrı olarak tek şort 150₺, siparişe eklenen tek çorap 50₺’dir."],
 ];
 
 writePage("/sik-sorulan-sorular/", {
@@ -1880,13 +1924,16 @@ writePage("/sik-sorulan-sorular/", {
   ],
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Sık Sorulan Sorular", path: "/sik-sorulan-sorular/" }])}
-    ${innerHero({ eyebrow: "Sık sorulanlar", title: "Forma yaptırma hakkında sık sorulan sorular.", copy: "Minimum adet, tasarım, dosya, beden ve teslim planıyla ilgili yanıtları tek yerde topladık.", cta: false })}
+    ${innerHero({ eyebrow: "Sık sorulanlar", title: "Forma yaptırma hakkında sık sorulan sorular.", copy: "Minimum adet, ödeme, tasarım, dosya, beden ve teslim planıyla ilgili yanıtları tek yerde topladık.", cta: false })}
     <section class="faq-section"><div class="container faq-section__grid">${sectionIntro("Yanıtlar", "Kısa ve doğrulanabilir bilgi.", "Kargo ve özel tarih talepleri sipariş görüşmesinde netleştirilir.")}${faqBlock(allFaq)}</div></section>
     ${finalCta()}`,
 });
 
 const pricingFaq = [
-  ["Minimum kaç adet forma sipariş edebilirim?", `Üretim en az ${COMMERCE.minQty} adet ile başlar. Tüm fiyatlar adet başınadır; takımın kadrosu kadar sipariş verebilirsin.`],
+  ["Minimum kaç adet forma sipariş edebilirim?", `${MIN_TEXT} Tüm fiyatlar adet başınadır.`],
+  ["Karışık sipariş verebilir miyim?", `${MIXED_TEXT} Siparişteki tüm ürünlerin branşı aynı olmalıdır.`],
+  ["Çorap siparişi nasıl hesaplanır?", `${SOCKS_TEXT} Çorabın çifti ${tl(COMMERCE.socks)}.`],
+  ["Ödeme nasıl yapılıyor?", PAYMENT_TEXT],
   ["Kaleci forması fiyatı farklı mı?", `Kaleci forması uzun kollu hazırlanır ve kaleci başına ${tl(COMMERCE.goalkeeper)} fiyat farkı eklenir.`],
   ["Tasarım için ayrıca ücret ödüyor muyum?", "Hayır. Tasarım desteği ücretsizdir; hazırlanan görseli onaylamadan üretime geçilmez."],
   ["Kargo ücreti fiyata dahil mi?", "Hayır. Sipariş Türkiye geneline kargoyla gönderilir ve kargo ücreti alıcıya aittir."],
@@ -1895,7 +1942,7 @@ const pricingFaq = [
 
 writePage("/teklif/", {
   title: "Özel Tasarım Forma Fiyatları",
-  description: "Özel tasarım forma fiyatları: tek forma, forma + şort ve komple takım seçeneklerini adet başına net gör. Ücretsiz tasarım, minimum 5 adet, 5–7 iş günde üretim.",
+  description: "Özel tasarım forma fiyatları: tek forma, forma + şort ve komple takım seçeneklerini adet başına net gör. Setler 5, tek üst 7 adetten; ücretsiz tasarım.",
   pageClass: "pricing-page",
   schemas: [
     breadcrumbSchema([
@@ -1910,32 +1957,39 @@ writePage("/teklif/", {
       <div><p class="eyebrow">Şeffaf fiyatlandırma</p><h1>Özel tasarım forma fiyatları</h1><p class="lead">Futbol, halı saha, basketbol ve voleybol takımları için özel tasarım forma fiyatları. Forma Kutusu ve NORA güvencesiyle fiyatları incele, siparişini doğrudan WhatsApp üzerinden başlat.</p><div class="button-row"><a class="button" href="#pricing-calc-title">Takım fiyatını hesapla ↓</a><a class="button button--ghost" href="/uretim-ornekleri/">Üretim örneklerini gör</a></div></div>    </div></section>
     <section class="pricing-section" id="fiyatlar"><div class="container">
       <div class="pricing-grid pricing-grid--six" aria-label="Özel tasarım forma fiyatları">
-        <article class="price-card"><p>TEK ÜST FORMA</p><strong>${tl(COMMERCE.shirt)}</strong></article>
-        <article class="price-card"><p>FORMA + ŞORT</p><strong>${tl(kitPrice)}</strong></article>
-        <article class="price-card"><p>FORMA + ŞORT + ÇORAP</p><strong>${tl(fullPrice)}</strong></article>
-        <article class="price-card"><p>TEK ŞORT</p><strong>${tl(COMMERCE.shorts)}</strong></article>
-        <article class="price-card"><p>ÇORAP</p><strong>${tl(COMMERCE.socks)}</strong></article>
-        <article class="price-card"><p>KALECİ FARKI</p><strong>${'+'+tl(COMMERCE.goalkeeper)}</strong></article>
+        <article class="price-card"><p>TEK ÜST FORMA</p><strong>${tl(COMMERCE.shirt)}</strong><small>En az ${COMMERCE.minSingle} adet</small></article>
+        <article class="price-card"><p>FORMA + ŞORT</p><strong>${tl(kitPrice)}</strong><small>En az ${COMMERCE.minSet} adet</small></article>
+        <article class="price-card"><p>FORMA + ŞORT + ÇORAP</p><strong>${tl(fullPrice)}</strong><small>En az ${COMMERCE.minSet} adet</small></article>
+        <article class="price-card"><p>TEK ŞORT</p><strong>${tl(COMMERCE.shorts)}</strong><small>En az ${COMMERCE.minSingle} adet</small></article>
+        <article class="price-card"><p>TEK ÇORAP</p><strong>${tl(COMMERCE.socks)}</strong><small>Forma siparişine eklenir</small></article>
+        <article class="price-card"><p>KALECİ FARKI</p><strong>${'+'+tl(COMMERCE.goalkeeper)}</strong><small>Uzun kollu futbol forması</small></article>
       </div>
-      <div class="pricing-notes"><p>Kaleciler için ${tl(COMMERCE.goalkeeper)} uzun kollu fiyat farkı bulunmakta.</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
+      <div class="pricing-notes"><p>Voleybolda her ürün en az ${COMMERCE.minVolleyball} adet. Aynı branşta karışık sipariş verilebilir.</p><p>${PAYMENT_TEXT}</p><p>Tasarım onayından sonra 5–7 iş günü imalat; kargo süresi ayrıca eklenir.</p><p>Kargo ücreti alıcıya aittir. <a href="/teslimat-ve-iade/">Teslimat ve iade koşulları</a></p></div>
 
       <section class="pricing-calculator" aria-labelledby="pricing-calc-title">
-        <div><h2 id="pricing-calc-title">Takım fiyatını hesapla</h2><p>Oyuncu sayısını ve paketi seç.</p></div>
+        <div><h2 id="pricing-calc-title">Takım fiyatını hesapla</h2><p>Branşı seç, istediğin ürünlerin adetlerini gir. Farklı ürünleri aynı siparişte birleştirebilirsin.</p></div>
         <form data-price-calculator>
-          <div class="pricing-calculator__fields">
-            <label>Branş<select name="sport"><option value="futbol">Futbol / Halı saha</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label>
-            <label>Paket<select name="package"><option value="ust">Tek üst forma</option><option value="takim" selected>Forma + şort</option><option value="komple">Forma + şort + çorap</option></select></label>
-            <label>Oyuncu / forma adedi<input name="qty" type="number" min="${COMMERCE.minQty}" max="${COMMERCE.maxQty}" step="1" value="10" inputmode="numeric" required></label>
-            <label data-price-keeper>Uzun kollu kaleci adedi<input name="keepers" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
+          <div class="pricing-calculator__sport"><label>Branş<select name="sport"><option value="futbol">Futbol / Halı saha</option><option value="basketbol">Basketbol</option><option value="voleybol">Voleybol</option></select></label><p data-price-rule>Setlerde en az ${COMMERCE.minSet}, tek üst veya tek şortta en az ${COMMERCE.minSingle} adet.</p></div>
+          <div class="pricing-calculator__items">
+            ${[
+              ["single", "Tek üst forma", tl(COMMERCE.shirt), 0, COMMERCE.maxQty],
+              ["kit", "Forma + şort", tl(kitPrice), 10, COMMERCE.maxQty],
+              ["full", "Forma + şort + çorap", tl(fullPrice), 0, COMMERCE.maxQty],
+              ["shorts", "Tek şort", tl(COMMERCE.shorts), 0, COMMERCE.maxQty],
+              ["socks", "Tek çorap", `${tl(COMMERCE.socks)} · forma siparişine ek`, 0, COMMERCE.maxSocks],
+              ["keepers", "Uzun kollu kaleci", `+${tl(COMMERCE.goalkeeper)} · formaların kaçı kaleci?`, 0, COMMERCE.maxQty, " data-price-keeper"],
+            ]
+              .map(([name, label, price, value, max, attrs = ""]) => `<div class="price-row"${attrs}><label for="hesap-${name}"><strong>${label}</strong><small>${price}</small></label><div class="price-row__qty"><button type="button" data-step-by="-1" aria-label="${label} adedini azalt">−</button><input id="hesap-${name}" name="${name}" type="number" min="0" max="${max}" step="1" value="${value}" inputmode="numeric"><button type="button" data-step-by="1" aria-label="${label} adedini artır">+</button></div></div>`)
+              .join("\n            ")}
           </div>
-          <div class="pricing-calculator__result" role="status" aria-live="polite"><span>Tahmini toplam</span><strong data-price-result>—</strong><p data-price-details></p><p>Kargo hariç. Kesin fiyat sipariş görüşmesinde teyit edilir.</p></div>
-          <div class="button-row pricing-calculator__actions"><a class="button" data-price-design hidden>Bu paketle tasarla</a><a class="button button--ghost" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a></div>
+          <div class="pricing-calculator__result" role="status" aria-live="polite"><span>Tahmini toplam</span><strong data-price-result>—</strong><p data-price-details></p><p>Kargo hariç, ödeme Havale / EFT. Kesin fiyat sipariş görüşmesinde teyit edilir. Tasarımı görmeden üretime geçmiyoruz.</p></div>
+          <div class="button-row pricing-calculator__actions"><a class="button" data-price-design hidden>Bu adetlerle tasarla</a><a class="button button--ghost" data-price-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp'tan teklif iste</a></div>
           <noscript>Hesaplayıcı için JavaScript gerekir. Yukarıdaki fiyatları inceleyebilirsin.</noscript>
         </form>
       </section>
       <div class="pricing-details">
         <article><h2>Forma fiyatına neler dahil?</h2><p>Fiyatlar adet başınadır ve takımına özel hazırlanan süblimasyon baskılı forma içindir. Tasarım desteği ücretsizdir: seçtiğin modelin renkleri takımına göre düzenlenir; arma, sponsor, isim ve numara tasarım aşamasında formaya yerleştirilir. Üretim, hazırlanan görseli onaylamandan sonra başlar.</p><p>Futbol, halı saha, basketbol ve voleybol formalarında aynı fiyatlar geçerlidir. Forma + şort takımında şort, formayla aynı tasarım dilinde hazırlanır.</p></article>
-        <article><h2>Takım için örnek hesap</h2><p>Toplam tutar adet, ürün kapsamı ve kaleci sayısına göre hesaplanır:</p><ul class="check-list"><li>10 forma + şort: 10 × ${tl(kitPrice)} = ${tl(10*kitPrice)}</li><li>10 forma + şort + çorap: 10 × ${tl(fullPrice)} = ${tl(10*fullPrice)}</li><li>10 forma + şort, 1’i kaleci: ${tl(10*kitPrice)} + ${tl(COMMERCE.goalkeeper)} = ${tl(10*kitPrice+COMMERCE.goalkeeper)}</li><li>5 tek üst forma: 5 × ${tl(COMMERCE.shirt)} = ${tl(5*COMMERCE.shirt)}</li><li>Formaya ek 5 şort: 5 × ${tl(COMMERCE.shorts)} = ${tl(5*COMMERCE.shorts)}</li><li>10 çift çorap: 10 × ${tl(COMMERCE.socks)} = ${tl(10*COMMERCE.socks)}</li></ul><p>Sipariş formunda adedi ve kapsamı seçtiğinde toplam tutar otomatik hesaplanır; kesin tutar sipariş görüşmesinde teyit edilir.</p></article>
+        <article><h2>Takım için örnek hesap</h2><p>Toplam tutar adet, ürün kapsamı ve kaleci sayısına göre hesaplanır:</p><ul class="check-list"><li>10 forma + şort: 10 × ${tl(kitPrice)} = ${tl(10*kitPrice)}</li><li>10 forma + şort + çorap: 10 × ${tl(fullPrice)} = ${tl(10*fullPrice)}</li><li>10 forma + şort, 1’i kaleci: ${tl(10*kitPrice)} + ${tl(COMMERCE.goalkeeper)} = ${tl(10*kitPrice+COMMERCE.goalkeeper)}</li><li>7 tek üst forma: 7 × ${tl(COMMERCE.shirt)} = ${tl(7*COMMERCE.shirt)}</li><li>Karışık: 4 forma + şort ve 3 tek üst forma = ${tl(4*kitPrice+3*COMMERCE.shirt)}</li><li>10 forma + şort ve 14 çift çorap: ${tl(10*kitPrice)} + ${tl(14*COMMERCE.socks)} = ${tl(10*kitPrice+14*COMMERCE.socks)}</li></ul><p>Yukarıdaki hesaplayıcı ve sipariş formu toplamı otomatik hesaplar; kesin tutar sipariş görüşmesinde teyit edilir.</p></article>
       </div>
       <div class="pricing-order"><div><p class="eyebrow">Sipariş</p><h2>Modelini seç, siparişini WhatsApp’tan başlat.</h2><p>Model kodunu, adedi, takım renklerini ve varsa oyuncu listesini mesajına ekleyebilirsin.</p></div><a class="button" href="${whatsappUrl("Merhaba, takımımız için özel tasarım forma siparişi vermek istiyorum.")}" target="_blank" rel="noopener noreferrer">WhatsApp’tan Sipariş Ver</a></div>
     </div></section>
@@ -2038,10 +2092,11 @@ writePage("/kvkk-ve-gizlilik/", {
   ],
   body: `
     ${breadcrumbs([{ name: "Ana Sayfa", path: "/" }, { name: "Gizlilik", path: "/kvkk-ve-gizlilik/" }])}
-    ${innerHero({ eyebrow: "Şeffaflık", title: "Dosyaların bu sitede tutulmaz.", copy: "Site üzerinden dosya yüklenmez; sipariş için paylaşacağın bilgiler WhatsApp görüşmesinde senin kontrolünde iletilir.", cta: false })}
+    ${innerHero({ eyebrow: "Şeffaflık", title: "Dosyaların yalnızca siparişin için saklanır.", copy: "Forma tasarla aracından sipariş gönderdiğinde logoların ve tasarım görselin sipariş koduyla kaydedilir. Diğer bilgiler WhatsApp görüşmesinde senin kontrolünde iletilir.", cta: false })}
     <section class="content-section"><div class="container prose">
       <h2>WhatsApp bağlantısı nasıl çalışır?</h2><p>Sipariş bağlantısına bastığında WhatsApp açılır. Mesajı göndermek veya vazgeçmek senin kontrolündedir.</p>
-      <h2>Dosya paylaşımı</h2><p>Logo, örnek görsel veya takım listesini bu siteye yüklemezsin. Gerekli dosyaları WhatsApp görüşmesine kendin ekleyebilirsin.</p>
+      <h2>Dosya paylaşımı</h2><p>Forma tasarla aracında “Siparişi WhatsApp'tan gönder” düğmesine bastığında yüklediğin logolar, sponsor ve desen dosyaları ile forma önizlemen Cloudflare altyapısında bir sipariş koduyla kaydedilir. Dosyalar 180 gün sonra otomatik silinir. Bu dosyaları yalnızca sipariş bağlantısını bilen kişiler açabilir; bağlantı arama motorlarına kapalıdır. Daha erken silinmesini istersen sipariş kodunla WhatsApp'tan yazman yeterli.</p>
+      <h2>Oyuncu listesi</h2><p>Oyuncu isimleri, numaralar ve bedenler siteye kaydedilmez; yalnızca WhatsApp mesajının içinde bize ulaşır.</p>
       <h2>Hassas bilgiler</h2><p>Müşteri adı, telefon, adres, logo, takım listesi veya özel sipariş bilgisini web sitesinde yayınlamıyoruz. İletişim sırasında yalnızca sipariş ve üretim için gerekli bilgileri paylaşmanı öneriyoruz.</p>
       <h2>Harici hizmet</h2><p>WhatsApp, Instagram ve TikTok bağlantıları harici platformlara gider. Bu platformlardaki veri işlemleri kendi koşullarına tabidir.</p>
     </div></section>
@@ -2063,6 +2118,7 @@ writePage("/teslimat-ve-iade/", {
     ${innerHero({ eyebrow: "Teslimat ve iade", title: "Teslimat, kargo ve iade koşulları.", copy: "Sipariş vermeden önce üretim, gönderim ve iade süreçlerimizi buradan inceleyebilirsiniz.", cta: false })}
     <section class="content-section"><div class="container prose">
       <h2>Üretim ve gönderim</h2><p>Siparişler, tasarım onayının ardından 5–7 iş günü içinde üretilir ve Türkiye'nin tüm illerine kargo ile gönderilir. Gönderim ücreti alıcıya aittir.</p>
+      <h2>Ödeme</h2><p>${PAYMENT_TEXT}</p>
       <h2>Teslim alırken</h2><p>Paketi kargo görevlisinin yanında kontrol etmenizi rica ederiz. Hasarlı ya da açılmış paketleri teslim almadan kargo görevlisine hasar tespit tutanağı düzenletmeniz ve durumu bize iletmeniz gerekir. Kargo sürecindeki gecikme, kayıp ve hasar durumlarında, kargo firması nezdindeki süreci sizinle birlikte takip ederiz.</p>
       <h2>İade ve değişim</h2><p>Ürünlerimiz takımınıza özel isim, numara ve logo ile üretildiğinden, Mesafeli Sözleşmeler Yönetmeliği'nin 15. maddesi uyarınca cayma hakkı kapsamı dışındadır. Onaylanan tasarıma uygun üretilen ürünlerde iade ve değişim yapılmaz. Siparişinizi vermeden önce tasarımı, beden listesini ve isim/numara bilgilerini dikkatle kontrol etmenizi rica ederiz.</p>
       <h2>Üretim hatası</h2><p>Onaylanan tasarımdan farklı baskı, hatalı isim/numara veya dikiş hatası gibi üretimden kaynaklanan durumlarda, yasal haklarınız saklı kalmak kaydıyla ürün düzeltilir ya da yeniden üretilir. Bu durumda gönderim masrafları tarafımızca karşılanır.</p>
@@ -2127,7 +2183,7 @@ const guideArticles = [
       ["1. Kullanım amacını belirle", "Formayı nerede ve ne sıklıkla kullanacağınızı en başta konuşun. Haftalık halı saha maçları, okul takımı, şirket turnuvası ya da kulüp ligi farklı ihtiyaçlar doğurur: kadro büyüklüğü, kaleci sayısı, çocuk beden ihtiyacı ve hedef tarih bu bağlamdan çıkar. Sipariş mesajının ilk satırına kullanım amacını yazmak, tasarım ekibinin doğru soruları sormasını sağlar."],
       ["2. Modeli seç ya da tasarım yönünü anlat", "Hazır bir model kodu iletişimi en çok hızlandıran bilgidir. Model kataloğundan beğendiğiniz desenin kodunu (ör. FK-001) not edin; renkler takımınıza göre yeniden düzenlenebilir. Hazır modellerden birini seçmek istemiyorsanız kendi deseninizi yükleyebilir ya da beğendiğiniz renk ve desen yönünü kısa cümlelerle anlatabilirsiniz. Forma tasarla aracıyla deseni, logoyu ve numarayı formanın üzerinde önceden görmek kararı kolaylaştırır."],
       ["3. Ürün kapsamını en başta ayır", "Sadece üst forma mı, forma ve şort mu, yoksa çorap da dahil mi? Kapsam fiyatı doğrudan etkiler: tek üst forma 300₺, forma + şort 450₺, forma + şort + çorap 500₺. Kaleci forması uzun kollu hazırlandığı için kaleci başına 50₺ fark eklenir. Kapsamı sonradan değiştirmek listeyi ve hesabı yeniden yapmayı gerektirdiğinden bu kararı ilk adımda verin."],
-      ["4. Adet ve beden dağılımını tek listede topla", "Üretim en az 5 adet ile başlar. Her oyuncunun adını, numarasını ve bedenini tek bir güncel listede tutun; farklı mesajlara dağılmış bilgiler hataların en yaygın kaynağıdır. Çocuk ve yetişkin bedenleri aynı siparişte olabilir. Takım listesi şablonunu indirip doldurmak ya da sipariş formundaki listeyi kullanmak bu adımı hızlandırır."],
+      ["4. Adet ve beden dağılımını tek listede topla", "Forma + şort setleri 5, tek üst forma 7 adetten başlar; voleybolda en az 5 adet yeterlidir. Her oyuncunun adını, numarasını ve bedenini tek bir güncel listede tutun; farklı mesajlara dağılmış bilgiler hataların en yaygın kaynağıdır. Çocuk ve yetişkin bedenleri aynı siparişte olabilir. Takım listesi şablonunu indirip doldurmak ya da sipariş formundaki listeyi kullanmak bu adımı hızlandırır."],
       ["5. Logo ve sponsor dosyalarını hazırla", "Takım arması ve sponsor logolarını mümkün olan en net hâliyle hazırlayın. Arka planı saydam PNG ya da vektörel dosyalar en temiz sonucu verir; telefonla çekilmiş bir fotoğraf ön değerlendirme için yeterli olsa da baskıda keskinlik kaybı yaşanabilir. Hangi logonun göğsün hangi tarafına, hangisinin forma önüne geleceğini de not edin."],
       ["6. Tasarımı satır satır kontrol et", "Tasarım görseli geldiğinde yalnızca genel görünüme değil ayrıntılara bakın: isimlerin yazımı, numaraların doğruluğu, renk tonları, logo yerleşimi ve beden listesi. Tasarım onayı alınmadan üretime geçilmez; bu yüzden onay anı, değişiklik yapmanın en kolay ve en ucuz olduğu andır. Üretim başladıktan sonraki değişiklikler zaman ve maliyet doğurabilir."],
       ["7. Fiyatı ve tarihi teyit et", "Yayınlanan fiyatları inceleyin ve toplam tutarı sipariş görüşmesinde teyit edin. İmalat, tasarım onayından sonra 5–7 iş günü sürer; kargo süresi buna dahil değildir ve kargo ücreti alıcıya aittir. Bir turnuva ya da sezon başlangıcı için forma yaptırıyorsanız hedef tarihi en başta paylaşın ki plan buna göre yapılsın."],
@@ -2153,7 +2209,7 @@ const guideArticles = [
       ["İsim ve numaranın okunabilirliğini kontrol et", "Forma zemini ile isim ve numara arasında belirgin bir kontrast olmalı. Desenli zeminlerde numaranın arkası düz bırakılan modeller ya da beyaz/siyah numara seçeneği okunabilirliği artırır. Sipariş formunda yazı ve numara rengini değiştirip önizlemede kontrol edebilirsiniz."],
       ["Forma ve şortu birlikte düşün", "Forma + şort takımında şort, formayla aynı tasarım dilinde hazırlanır. Şortta logo ve numara olup olmayacağına sipariş sırasında karar verin. Forma + şort 450₺, çorap da eklendiğinde 500₺'dir. Ayrı olarak tek şort 150₺, çorap 50₺'dir."],
       ["Kaleci ihtiyacını ayrı planla", "Kaleci forması uzun kollu hazırlanır ve kaleci başına 50₺ fark eklenir. Kalecinin formasının takımdan farklı bir renkte olmasını istiyorsanız bunu sipariş notuna yazın. Kaleci sayısı toplam adedin içinde sayılır."],
-      ["Bedenleri son güne bırakma", "Halı saha kadroları sık değişir; bu yüzden takım yöneticisinin tek bir güncel liste tutması ve üretim onayından önce son kontrolü yapması önemlidir. Bedenler, oyuncuların kullandığı benzer bir spor ürünü referans alınarak seçilmelidir. Üretim en az 5 adet ile başlar."],
+      ["Bedenleri son güne bırakma", "Halı saha kadroları sık değişir; bu yüzden takım yöneticisinin tek bir güncel liste tutması ve üretim onayından önce son kontrolü yapması önemlidir. Bedenler, oyuncuların kullandığı benzer bir spor ürünü referans alınarak seçilmelidir. Forma + şort setleri 5, tek üst forma 7 adetten başlar."],
       ["Desenli mi, düz mü?", "Düz ya da ton sür ton desenli formalar sade ve kurumsal bir görünüm verir; sponsor logosu bu zeminlerde daha çok öne çıkar. Boya lekesi, fırça darbesi ya da grafiti gibi canlı desenler ise sahada daha dikkat çekicidir ve takıma enerjik bir kimlik kazandırır. Desenli bir model seçiyorsanız numaranın arkasının sade olmasına ya da numara renginin desenle yeterli kontrast oluşturmasına dikkat edin."],
       ["Bütçeyi planla", "Toplam tutar adet ve kapsama göre hesaplanır. Örneğin 10 kişilik bir halı saha kadrosu için forma + şort 10 × 450₺ = 4.500₺ eder; kadrodan biri kaleciyse 50₺ eklenir. Çorap da isteniyorsa forma + şort + çorap fiyatı 500₺'dir (10 kişi için 5.000₺). Kargo ücreti alıcıya aittir. Sipariş formu bu hesabı adet ve seçimlere göre otomatik yapar."],
       ["Sık yapılan hatalar", "Halı saha siparişlerinde en sık görülen hatalar; rakip takımlarla aynı renk seçmek, desenli zeminde okunmayan numara rengi kullanmak, kaleciyi listeye eklemeyi unutmak ve beden listesini maç günü toplamaya çalışmaktır. Seçim öncesinde birkaç dakikalık bir kontrol bu sorunların çoğunu önler."],
@@ -2201,7 +2257,7 @@ const guideArticles = [
       ["İsim, numara ve logo", "Süblimasyonda isim, numara, arma ve sponsor logoları da desenle birlikte aynı baskı sürecinde uygulanabilir. Bu sayede her oyuncunun forması kendi ismi ve numarasıyla tek parça olarak hazırlanır. Tasarım aşamasında yazı ve numara renginin zeminle yeterli kontrast oluşturduğunu kontrol etmek önemlidir."],
       ["Renkler ekranda ve kumaşta", "Ekranda gördüğünüz renkler ile kumaştaki renkler arasında küçük ton farkları olabilir; bu, ekran ayarları ve kumaş yüzeyinden kaynaklanır. Takımınızın belirli bir kurumsal rengi varsa bunu sipariş notunda belirtin. Tasarım onayı aşamasında renk tercihlerinizi açıkça konuşmak sonucu beklentiye yaklaştırır."],
       ["Bakım önerileri", "Süblimasyon baskılı formaları uzun süre canlı tutmak için genel öneriler: ters çevirerek, düşük ya da orta sıcaklıkta yıkamak, ağartıcı kullanmamak ve doğrudan ütülememek. Kullanılan ürüne özel bakım talimatları sipariş öncesinde doğrulanır."],
-      ["Sipariş verirken", "Süblimasyon formalarda tasarım tamamen size özel hazırlanır; bu yüzden tasarım onayı en önemli adımdır. Forma Kutusu'nda tasarım desteği ücretsizdir, üretim en az 5 adet ile başlar ve imalat tasarım onayından sonra 5–7 iş günü sürer."],
+      ["Sipariş verirken", "Süblimasyon formalarda tasarım tamamen size özel hazırlanır; bu yüzden tasarım onayı en önemli adımdır. Forma Kutusu'nda tasarım desteği ücretsizdir; setler 5, tek üst forma 7 adetten başlar ve imalat tasarım onayından sonra 5–7 iş günü sürer."],
       ["Süblimasyon ve diğer baskı yöntemleri", "Spor giyimde süblimasyonun yanında transfer (flex) baskı gibi yöntemler de kullanılır. Transfer baskıda yazı ya da logo ayrı bir malzemeden kesilip kumaşın üzerine yapıştırılır; bu yöntem tek renkli isim ve numaralarda yaygındır ancak kumaşın üzerinde ayrı bir katman oluşturur. Süblimasyonda ise desen kumaşın içine işlendiği için tüm formaya çok renkli desen uygulanabilir ve yüzeyde ek bir katman oluşmaz."],
       ["Hangi desenler süblimasyona uygun?", "Süblimasyon renk sınırı olmayan bir yöntem olduğu için renk geçişleri, fırça darbeleri, boya lekeleri, geometrik desenler, ebru ve çiçek motifleri gibi karmaşık tasarımlar rahatlıkla uygulanabilir. Forma Kutusu model kataloğundaki desenlerin tamamı bu yöntemle uygulanacak şekilde hazırlanmıştır. Kendi deseninizi kullanmak isterseniz takıma özel forma sayfasından yükleyip formanın üzerinde görebilirsiniz."],
       ["Kısa özet", "Süblimasyon, deseni ısıyla polyester kumaşın içine işleyen bir baskı yöntemidir. Formanın tamamına çok renkli desen, isim, numara ve logo uygulanmasını sağlar; baskı kalınlık yapmaz. Doğru sonuç için tasarım onayında renkleri, yazı kontrastını ve logo yerleşimini dikkatle kontrol etmek gerekir."],
