@@ -1,5 +1,16 @@
 // Sipariş dosyaları için ortak kurallar (functions/api/siparis.js ve functions/siparis/[[path]].js).
-// Kayıt yeri: Cloudflare KV, bağlama adı SIPARISLER. Anahtarlar: "o:<kod>" dosya listesi, "f:<kod>:<sıra>" dosya.
+// Kayıt yeri: Cloudflare KV, bağlama adı SIPARISLER. Anahtarlar: "liste:<kod>" ve "dosya:<kod>:<sıra>".
+// Şifreden önceki siparişler "o:" ve "f:" ile yazılmıştı. Eski dağıtım adresleri şifresiz kodla açık
+// kaldığı için yeni siparişler onların okumadığı bu anahtarlarla yazılır; okurken ikisine de bakılır.
+export const listKeys = (code) => [`liste:${code}`, `o:${code}`];
+export const fileKeys = (code, index) => [`dosya:${code}:${index}`, `f:${code}:${index}`];
+export async function readFirst(store, keys, type) {
+  for (const key of keys) {
+    const value = await store.get(key, type);
+    if (value) return value;
+  }
+  return null;
+}
 export const KEEP_SECONDS = 180 * 24 * 60 * 60;
 export const MAX_FILE = 10 * 1024 * 1024;
 export const MAX_TOTAL = 40 * 1024 * 1024;

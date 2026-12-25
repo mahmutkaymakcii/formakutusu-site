@@ -1,7 +1,7 @@
 // POST /api/siparis: logoları ve forma önizlemesini tek sipariş koduyla kaydeder.
 // Gövde: 4 bayt (liste uzunluğu) + JSON [{label, name, size, group?}] + dosyalar arka arkaya.
 // KV bağlı değilse ya da kota dolduysa 503 döner; site bu durumda dosyaları WhatsApp'a elle ekletir.
-import { GROUPS, KEEP_SECONDS, MAX_FILE, MAX_FILES, MAX_TOTAL, cleanText, detectType, newCode, visitorKey } from "../_orders.js";
+import { GROUPS, KEEP_SECONDS, MAX_FILE, MAX_FILES, MAX_TOTAL, cleanText, detectType, fileKeys, listKeys, newCode, visitorKey } from "../_orders.js";
 
 const HOURLY_LIMIT = 10;
 const reply = (status, body) =>
@@ -51,9 +51,9 @@ export async function onRequestPost({ request, env }) {
     if (await overLimit(request, store)) return reply(429, { error: "limit" });
     const code = newCode();
     const options = { expirationTtl: KEEP_SECONDS };
-    await Promise.all(files.map(({ start, size }, index) => store.put(`f:${code}:${index}`, body.slice(start, start + size), options)));
+    await Promise.all(files.map(({ start, size }, index) => store.put(fileKeys(code, index)[0], body.slice(start, start + size), options)));
     // Liste en son yazılır: yarım kalan kayıt hiçbir zaman sipariş olarak açılmaz
-    await store.put(`o:${code}`, JSON.stringify({ createdAt: Date.now(), files: files.map(({ start, ...file }) => file) }), options);
+    await store.put(listKeys(code)[0], JSON.stringify({ createdAt: Date.now(), files: files.map(({ start, ...file }) => file) }), options);
     return reply(201, { code });
   } catch {
     return reply(503, { error: "storage" });

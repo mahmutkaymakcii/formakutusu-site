@@ -1,7 +1,7 @@
 // GET /siparis/<kod>: sipariş sayfası. GET /siparis/<kod>/<sıra>: tek dosya (?indir=1 indirir).
 // Bağlantıyı bilen herkes yalnızca filigranlı forma görselini görür. Yüklenen dosyalar, temizlenmiş logolar,
 // filigransız forma görseli ve indirme, Forma Kutusu şifresiyle giriş ister; denetim burada, sunucuda yapılır.
-import { CODE_PATTERN, KEEP_SECONDS, isLoggedIn, isPhoto, loginCookie, logoutCookie, passwordMatches, passwordReady, visitorKey } from "../_orders.js";
+import { CODE_PATTERN, KEEP_SECONDS, fileKeys, isLoggedIn, isPhoto, listKeys, loginCookie, logoutCookie, passwordMatches, passwordReady, readFirst, visitorKey } from "../_orders.js";
 
 const WRONG_LIMIT = 10; // aynı adresten bir saatte yanlış şifre denemesi
 
@@ -87,7 +87,7 @@ function ownerPage(request, code, order) {
 async function findOrder(params, env) {
   const [code = "", index, ...rest] = [params.path || []].flat();
   if (!env.SIPARISLER || !CODE_PATTERN.test(code) || rest.length) return {};
-  return { code, index, order: await env.SIPARISLER.get(`o:${code}`, "json") };
+  return { code, index, order: await readFirst(env.SIPARISLER, listKeys(code), "json") };
 }
 
 export async function onRequestGet({ params, request, env }) {
@@ -99,7 +99,7 @@ export async function onRequestGet({ params, request, env }) {
   if (!file) return missing();
   const wantsDownload = new URL(request.url).searchParams.has("indir");
   if ((!isOpen(file) || wantsDownload) && !(await isLoggedIn(request, env))) return customerPage(request, env, code, order, { status: 403, error: "Bu dosya için giriş yapmalısın." });
-  const content = await env.SIPARISLER.get(`f:${code}:${index}`, "stream");
+  const content = await readFirst(env.SIPARISLER, fileKeys(code, index), "stream");
   if (!content) return missing();
   // SVG ve PDF tarayıcıda açılmaz, yalnızca indirilir: içindeki kod site adresinde çalışamaz
   const download = !isPhoto(file.type) || wantsDownload;

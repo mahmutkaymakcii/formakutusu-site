@@ -99,6 +99,9 @@ test("yanlış şifre girmez, denemeler sınırlanır, şifre ayarlı değilse k
 test("grubu olmayan eski siparişte önizleme açık, logolar kapalıdır", async () => {
   const env = { SIPARISLER: store(), SIPARIS_SIFRE };
   const { code } = await (await send(env, [{ label: "Forma önizlemesi", name: "eski.jpg", bytes: png }, { label: "Sol göğüs logosu", name: "eski-logo.png", bytes: png }])).json();
+  // Eski siparişler eski anahtarlarla durur
+  for (const [key, item] of [...env.SIPARISLER.data]) { env.SIPARISLER.data.delete(key); env.SIPARISLER.data.set(key.replace("liste:", "o:").replace("dosya:", "f:"), item); }
+  assert.ok(env.SIPARISLER.data.has(`o:${code}`));
   assert.equal((await open(env, [code, "0"])).status, 200);
   assert.equal((await open(env, [code, "1"])).status, 403);
   assert.equal((await open(env, [code, "1"], "", await session(env, code))).status, 200);
