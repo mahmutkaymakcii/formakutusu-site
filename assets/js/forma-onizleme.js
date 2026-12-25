@@ -2,8 +2,8 @@
   Forma Kutusu – 2.5D forma önizlemesi
   Tasarım formundaki desen, yaka, logo, sırt yazısı ve şort seçimlerini boş bir forma + şort
   render'ı (mockup) üzerine kumaşın ışık ve kırışıklarıyla birlikte uygular.
-  Formun data-preview değeri: "color" (renkleri değişen modeller), "gallery" (hazır desenler) ya da
-  "upload" (müşterinin deseni). Alanları forma-tasarim.js doldurur ve "design-change" olayıyla haber
+  Formun data-preview değeri: "color" (renkleri değişen modeller), "gallery" (hazır desenler),
+  "photo" (düz deseni olmayan katalog modelinin fotoğrafı) ya da "upload" (müşterinin deseni). Alanları forma-tasarim.js doldurur ve "design-change" olayıyla haber
   verir. Dosyalar burada yalnızca tarayıcıda işlenir; hiçbir yere yüklenmez.
 */
 (() => {
@@ -482,7 +482,7 @@
   // ---------------------------------------------------------------------------
   const state = {
     analysis: null, collar: "", wantCollar: "",
-    pattern: null, patternCode: "", mainColor: [0, 143, 135],
+    pattern: null, photo: null, patternCode: "", mainColor: [0, 143, 135],
     samples: { left: null, right: null, sponsor: null }, uploads: {}, flag: null, custom: null,
     scene: null, sceneCanvas: null, sceneKey: "", ready: false,
   };
@@ -564,7 +564,20 @@
     }
   }
 
+  // Katalog modelinin fotoğrafı: alttaki iletişim şeridi ve afiş yazıları dışarıda kalır
+  const PHOTO_BOTTOM = { "FK-027": 0.76, "FK-031": 0.76 };
+  function renderPhoto() {
+    const { img, code } = state.photo, bottom = img.naturalHeight * (PHOTO_BOTTOM[code] || 0.86);
+    const s = Math.max(W / img.naturalWidth, H / bottom), w = W / s, h = H / s;
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(img, (img.naturalWidth - w) / 2, (bottom - h) / 2, w, h, 0, 0, W, H);
+    state.frames = state.zones = null;
+    applyView();
+    form.dispatchEvent(new Event("forma-render"));
+  }
+
   function render() {
+    if (state.photo) { renderPhoto(); return; }
     const A = state.analysis; if (!A || !state.pattern) return;
     const { boxes } = A, noShorts = hideShorts();
     const [sx0, sy0, sx1, sy1] = boxes.shorts;
@@ -776,9 +789,11 @@
     const current = ++request, kind = mode(), code = val("pattern-code");
     try {
       const slow = setTimeout(() => { if (current === request) say("Forma hazırlanıyor…"); }, 200);
-      const [img] = await Promise.all([kind === "gallery" && patternImage(code), useCollar(mockupKey())]).finally(() => clearTimeout(slow));
+      const [img] = await Promise.all([kind === "gallery" ? patternImage(code) : kind === "photo" && loadImage(`/assets/models/${code.toLowerCase()}.webp`), useCollar(mockupKey())]).finally(() => clearTimeout(slow));
       if (current !== request) return;
-      if (kind === "gallery") setPattern(img, code);
+      state.photo = kind === "photo" ? { img, code } : null;
+      if (kind === "photo") state.patternCode = code;
+      else if (kind === "gallery") setPattern(img, code);
       else if (kind === "color") applyColorModel();
       else customPattern();
       say(); schedule();

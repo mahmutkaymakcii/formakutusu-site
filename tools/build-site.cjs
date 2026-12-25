@@ -897,7 +897,7 @@ function designTool() {
   const hidden = ["sport", "collar", "scope", "pattern-code", "main-color", "accent-color", "shorts-color", "socks", "text-color", "back-text", "sponsor-text"];
   const checks = ["logo-left-none", "logo-left-alt", "logo-right-none", "sponsor-none", "has-name", "has-number", "shorts-logo", "shorts-number"];
   const files = ["logo-left", "logo-right", "sponsor", "design"];
-  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" aria-label="Forma tasarlama aracı" novalidate>
+  return `<form class="ft" data-order-form data-preview="color" data-patterns="${patternCodes.join(",")}" data-models="${models.map(({ id }) => id).join(",")}" aria-label="Forma tasarlama aracı" novalidate>
         <div class="ft-stage" data-preview-stage data-view="takim">
           <canvas class="ft-canvas" width="1848" height="1888" role="img" aria-label="Seçimlerine göre forma ve şort önizlemesi"></canvas>
           <p class="ft-status" data-preview-status role="status">Forma hazırlanıyor…</p>
@@ -1052,7 +1052,7 @@ for (const model of models) {
               <div><dt>Minimum sipariş</dt><dd>${minimum}</dd></div>
               <div><dt>Ürün kapsamı</dt><dd>${escapeHtml(config.scope)}</dd></div>
             </dl>
-            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında 5 adımda tamamla. Model kodu siparişine eklenir.</p></div>
+            <div class="product-detail__design"><div class="button-row"><a class="button sales-hero__wa" href="${whatsappUrl(offerMessage)}" target="_blank" rel="noopener noreferrer">Bu model için teklif al</a><a class="button button--ghost" href="/forma-tasarla/?model=${model.id}&brans=${model.sport}">Bu modelle tasarla →</a></div><p><strong>Tasarımı görmeden üretime geçmiyoruz.</strong> Renkleri, logonu, isim-numarayı ve oyuncu listesini tasarım aracında tamamla. Model kodu siparişine eklenir.</p></div>
             <p class="product-detail__note">Kaleciler için 50₺ uzun kollu fiyat farkı bulunmakta. İmalat süresi tasarım onayından sonra 5–7 iş günüdür.</p>
             <div class="product-detail__accordions">
               <details open><summary>Model ve ürün bilgileri</summary><div><ul><li>Model kodu: ${model.id}</li><li>Branş: ${escapeHtml(config.label)}</li><li>Ürün kapsamı: ${escapeHtml(config.scope)}</li><li>Minimum sipariş: ${minimum}</li></ul></div></details>
@@ -1155,7 +1155,7 @@ const servicePages = [
     eyebrow: "Özel tasarım",
     heading: "Takıma özel forma: kendi deseninle tasarla.",
     copy: "Hazır model seçmek zorunda değilsin. Forma tasarla aracında desenini yükle, formanın üzerinde anında gör; logo ve oyuncu listesiyle birlikte siparişini oluştur.",
-    designLink: { href: "/forma-tasarla/?desen=kendi", title: "Kendi desenini formanın üzerinde gör.", copy: "Forma tasarla aracı \"Kendi desenim\" sekmesiyle açılır. Desenini yükle; logo, sponsor, isim, numara ve oyuncu listesini 5 adımda tamamla." },
+    designLink: { href: "/forma-tasarla/?desen=kendi", title: "Kendi desenini formanın üzerinde gör.", copy: "Forma tasarla aracı \"Kendi desenim\" sekmesiyle açılır. Desenini yükle; logo, sponsor, isim, numara ve oyuncu listesini tek ekranda tamamla." },
     image: { src: "/assets/models/fk-019.webp", alt: "FK-019 beyaz ve yeşil özel futbol forma modeli", width: 640, height: 800 },
     cards: [
       ["Takım renkleri", "Ana ve yardımcı renkleri görünür bir hiyerarşiyle belirle."],
