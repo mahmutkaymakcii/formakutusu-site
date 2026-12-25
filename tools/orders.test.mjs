@@ -38,7 +38,7 @@ test("dosyalar tek kodla kaydedilir ve değişmeden geri alınır", async () => 
   const html = await (await open(env, [code])).text();
   assert.match(html, /FK-F-001-onizleme\.jpg/);
   assert.doesNotMatch(html, /<b>/);
-  assert.ok(html.includes(`<meta property="og:image" content="${origin}/siparis/${code}/0">`), "WhatsApp kartında forma önizlemesi çıkmalı");
+  assert.ok(html.includes(`<meta property="og:image" content="https://formakutusu.com/siparis/${code}/0">`), "WhatsApp kartında forma önizlemesi çıkmalı");
   const image = await open(env, [code, "0"]);
   assert.equal(image.headers.get("Content-Type"), "image/png");
   assert.deepEqual(new Uint8Array(await image.arrayBuffer()), png);

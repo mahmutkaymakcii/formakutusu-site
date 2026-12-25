@@ -512,7 +512,8 @@
     };
     const lines = [
       "Merhaba, sipariş vermek istiyorum.",
-      ...(saved ? [`Sipariş kodu: ${saved.code}`, `Logo ve tasarım dosyaları: ${saved.url}`] : []),
+      ...(saved ? [`Sipariş kodu: ${saved.code}`] : []),
+      ...(saved?.url ? [`Logo ve tasarım dosyaları: ${saved.url}`] : []),
       "",
       `Model: ${modelName()}`,
       `Branş: ${SPORTS[d.sport]}`,
@@ -555,6 +556,9 @@
 
   // Dosyaları tek istekte sipariş koduyla kaydeder (functions/api/siparis.js). Gövde: 4 bayt liste
   // uzunluğu + JSON dosya listesi + dosyalar arka arkaya. Başarısızsa null döner.
+  // Mesajdaki bağlantı her zaman formakutusu.com adresidir. Önizleme adreslerinde kayıt ayrı bir depoda
+  // durduğu için orada mesaja bağlantı konmaz, yalnızca sipariş kodu yazılır.
+  const livePage = /^((www\.)?formakutusu\.com|formakutusu-site\.pages\.dev)$/.test(location.hostname);
   const MAX_ORDER_UPLOAD = 40 * 1024 * 1024;
   async function saveOrderFiles(files) {
     if (files.reduce((sum, { file }) => sum + file.size, 0) > MAX_ORDER_UPLOAD) return null;
@@ -572,7 +576,7 @@
       });
       if (!response.ok) return null;
       const { code } = await response.json();
-      return code ? { code, url: `${location.origin}/siparis/${code}` } : null;
+      return code ? { code, path: `/siparis/${code}`, url: livePage ? `${FK.SITE_URL}/siparis/${code}` : "" } : null;
     } catch {
       return null;
     } finally {
@@ -642,7 +646,7 @@
       }
       content.push(node("p", { className: "ft-code" }, "Sipariş kodun ", node("strong", { textContent: saved.code })),
         node("p", {}, `Mesajı gönder, bu sayfaya dön, forma görselini de aynı sohbete gönder. ${files.length > 1 ? "Logoların bu koda kaydedildi, yeniden göndermen gerekmez." : ""}`),
-        ...steps, node("a", { className: "ft-link", href: saved.url, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
+        ...steps, node("a", { className: "ft-link", href: saved.path, target: "_blank", rel: "noopener noreferrer", textContent: "Sipariş dosyalarını gör" }));
     } else {
       const all = files.map(({ file }) => file);
       content.push(node("p", {}, files.length ? "Dosyalar kaydedilemedi. Mesajı gönderdikten sonra şu dosyaları da aynı sohbete gönder:" : "Mesajı WhatsApp'tan gönder, gerisini oradan tamamlayalım."));

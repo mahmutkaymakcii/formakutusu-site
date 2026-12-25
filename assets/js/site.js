@@ -61,6 +61,9 @@
 
   // Yalnızca kişisel olmayan, sınırlandırılmış fiyat tercihleri URL ile aktarılır.
   const PRICE_KEYS = { single: "ust", kit: "takim", full: "komple", shorts: "sort", socks: "corap", keepers: "kaleci" };
+  // Müşteriye giden her bağlantı bu adresle yazılır; sayfanın açıldığı adres (ör. önizleme) kullanılmaz
+  const SITE_URL = "https://formakutusu.com";
+
   function parsePriceSelection(params) {
     if (params.get("from") !== "price") return null;
     const order = { sport: params.get("sport") };
@@ -406,7 +409,7 @@
       const selected = [...favorites].sort();
       if (!selected.length) return;
 
-      const shareUrl = `${window.location.origin}/modeller/?favoriler=${encodeURIComponent(selected.join(","))}`;
+      const shareUrl = `${SITE_URL}/modeller/?favoriler=${encodeURIComponent(selected.join(","))}`;
       openWhatsApp(
         `Merhaba, Forma Kutusu kataloğunda şu modelleri favorilerime ekledim: ${selected.join(", ")}\n\nPaylaşılabilir liste: ${shareUrl}\n\nBu modeller için takımımıza özel sipariş vermek istiyorum.`,
       );
@@ -529,7 +532,7 @@
 
   if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { COMMERCE, quoteOrder, orderIssue, parsePriceSelection, createPriceDesignUrl }; return; }
   // Forma tasarla aracı (forma-tasarim.js) aynı fiyat, adet ve WhatsApp kurallarını kullanır
-  window.FormaKutusu = { COMMERCE, formatTL, quoteOrder, orderIssue, parsePriceSelection, whatsappUrl, openWhatsApp };
+  window.FormaKutusu = { SITE_URL, COMMERCE, formatTL, quoteOrder, orderIssue, parsePriceSelection, whatsappUrl, openWhatsApp };
   initContactTracking();
   initNavigation();
   initNavGroups();
