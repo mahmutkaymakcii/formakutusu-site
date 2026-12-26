@@ -14,7 +14,7 @@ export async function readFirst(store, keys, type) {
 export const KEEP_SECONDS = 180 * 24 * 60 * 60;
 export const MAX_FILE = 10 * 1024 * 1024;
 export const MAX_TOTAL = 40 * 1024 * 1024;
-// Filigranlı önizleme 1 + logo 3 + müşterinin deseni 5 + temizlenmiş logo 3 + filigransız forma görseli 1
+// Küçük önizleme 1 + logo 3 + müşterinin deseni 5 + temizlenmiş logo 3 + tam boyutlu forma görseli 1
 export const MAX_FILES = 13;
 // "acik": bağlantıyı bilen görür. "temiz", "gorsel" ve grubu olmayan (yüklenen) dosyalar giriş ister.
 export const GROUPS = ["acik", "temiz", "gorsel"];
