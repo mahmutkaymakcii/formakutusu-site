@@ -38,7 +38,7 @@ const sample = [
   { label: "Forma görseli", name: "FK-F-001-forma.jpg", bytes: png, group: "gorsel" },
 ];
 
-test("girişsiz yalnızca filigranlı önizleme görülür", async () => {
+test("girişsiz yalnızca küçük önizleme görülür", async () => {
   const env = { SIPARISLER: store(), SIPARIS_SIFRE };
   const response = await send(env, sample);
   assert.equal(response.status, 201);

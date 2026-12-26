@@ -593,7 +593,6 @@
     back.addColorStop(0, "#f3f4f6"); back.addColorStop(1, "#c9cdd4");
     g.fillStyle = back; g.fillRect(0, 0, size, size);
     g.drawImage(canvas, 0, 0, size, size);
-    form.formaWatermark?.(g, size, size);
   }
 
   // Sipariş ekranı açıkken geri tuşu tasarıma döner
@@ -734,11 +733,11 @@
     }
   }
   // Siparişle birlikte gidecek dosyalar. Orijinaller hiç değişmez; temizlenemeyen logo siparişi durdurmaz.
-  // group: "acik" = müşterinin de gördüğü filigranlı forma görseli, "temiz" = zemini temizlenmiş logolar,
-  // "gorsel" = filigransız forma görseli, boş = yüklenen dosya. "acik" dışındakiler şifreyle açılır.
+  // group: "acik" = müşterinin de gördüğü küçük forma görseli, "temiz" = zemini temizlenmiş logolar,
+  // "gorsel" = tam boyutlu forma görseli, boş = yüklenen dosya. "acik" dışındakiler şifreyle açılır.
   async function orderFiles() {
     const make = (work) => Promise.resolve(work).catch(() => null);
-    const [preview, plain] = [await make(form.formaPreview?.()), await make(form.formaPreview?.({ plain: true }))];
+    const [preview, full] = [await make(form.formaPreview?.()), await make(form.formaPreview?.({ full: true }))];
     const cleaned = [];
     for (const [name, label] of LOGOS) {
       const file = await make(form.formaCleanLogo?.(name));
@@ -750,7 +749,7 @@
       ...LOGOS.filter(([name]) => design.files[name]).map(([name, label]) => ({ label, file: design.files[name] })),
       ...(design.kind === "upload" ? fileList("design").map((file, i) => ({ label: `Tasarım görseli ${i + 1}`, file })) : []),
       ...cleaned,
-      plain && { label: "Forma görseli", file: plain, group: "gorsel" },
+      full && { label: "Forma görseli", file: full, group: "gorsel" },
     ].filter(Boolean);
   }
 
