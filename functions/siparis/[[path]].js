@@ -1,6 +1,6 @@
 // GET /siparis/<kod>: sipariş sayfası. GET /siparis/<kod>/<sıra>: tek dosya (?indir=1 indirir).
-// Bağlantıyı bilen herkes yalnızca filigranlı forma görselini görür. Yüklenen dosyalar, temizlenmiş logolar,
-// filigransız forma görseli ve indirme, Forma Kutusu şifresiyle giriş ister; denetim burada, sunucuda yapılır.
+// Bağlantıyı bilen herkes yalnızca küçük forma görselini görür. Yüklenen dosyalar, temizlenmiş logolar,
+// tam boyutlu forma görseli ve indirme, Forma Kutusu şifresiyle giriş ister; denetim burada, sunucuda yapılır.
 import { CODE_PATTERN, KEEP_SECONDS, fileKeys, isLoggedIn, isPhoto, listKeys, loginCookie, logoutCookie, passwordMatches, passwordReady, readFirst, visitorKey } from "../_orders.js";
 
 const WRONG_LIMIT = 10; // aynı adresten bir saatte yanlış şifre denemesi
@@ -55,8 +55,8 @@ const saved = (order) => {
 };
 const head = (request, code, order) => linkCard(`${new URL(request.url).origin}/siparis/${code}`, code, order.files);
 
-// Müşterinin gördüğü sayfa: yalnızca filigranlı forma görseli, indirme düğmesi yok.
-// Ekran görüntüsü engellenemez; bu yüzden koruma filigrandır, basılı tutma ve sağ tık yalnızca zorlaştırır
+// Müşterinin gördüğü sayfa: yalnızca küçük forma görseli, indirme düğmesi yok.
+// Ekran görüntüsü engellenemez; basılı tutma ve sağ tık kapatması kaydetmeyi yalnızca zorlaştırır
 function customerPage(request, env, code, order, { status = 200, error = "" } = {}) {
   const previews = order.files.map((file, i) => isOpen(file) ? `<div class="preview"><img src="/siparis/${code}/${i}" alt="${escape(file.label)}"></div>` : "").join("");
   const login = passwordReady(env)
@@ -80,7 +80,7 @@ function ownerPage(request, code, order) {
 <button class="button all" type="button" data-zip="${code}.zip" hidden>Hepsini indir (ZIP)</button>${
     section("Temizlenmiş logolar", "Zeminsiz PNG, otomatik temizlendi. Baskıdan önce kenarlarını kontrol et.", all.filter(([file]) => file.group === "temiz"))
     + section("Orijinal dosyalar", "Müşterinin yüklediği dosyalar, hiç değiştirilmedi.", all.filter(([file]) => !file.group && !isOpen(file)))
-    + section("Forma görseli", "Müşterinin tasarımı, filigransız.", all.filter(([file]) => file.group === "gorsel"))
+    + section("Forma görseli", "Müşterinin tasarımı, tam boyutta.", all.filter(([file]) => file.group === "gorsel"))
   }<form method="post" action="/siparis/${code}"><button class="link" type="submit" name="cikis" value="1">Bu cihazdan çıkış yap</button></form><script src="/assets/js/siparis-indir.js"></script>`, head(request, code, order));
 }
 
