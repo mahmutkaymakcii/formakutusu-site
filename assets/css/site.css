@@ -3063,3 +3063,12 @@ body.nav-open .support-line, body.has-consent-banner .support-line { display: no
 .sales-compare__table th:first-child { text-align: left; }
 .sales-compare__table thead th { color: var(--muted-strong); font-size: .85rem; }
 .sales-compare__table td { font-weight: 800; }
+
+/* Rehber: kısa cevap kutusu ve tablolar */
+.article__answer { margin: 1.5rem 0 0; padding: 1rem 1.25rem; border-left: 3px solid var(--gold); background: rgb(255 255 255 / 5%); font-size: 1.05rem; font-weight: 700; line-height: 1.6; }
+.article__answer strong { display: block; margin-bottom: .25rem; color: var(--gold-bright); font-size: .8rem; }
+.guide-table { width: 100%; margin-top: 1.25rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.guide-table th, .guide-table td { padding: .8rem .5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide-table thead th { color: var(--muted-strong); font-size: .85rem; }
+.guide-table td { font-weight: 700; }
+.article__body section p a:not(.button) { color: var(--gold-bright); text-decoration: underline; }
