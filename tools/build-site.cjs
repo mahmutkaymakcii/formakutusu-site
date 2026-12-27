@@ -933,6 +933,35 @@ function designTool() {
           <div class="ft-bar"><p><strong id="ft-price">${tl(kitPrice)} / adet</strong><small id="ft-product">Forma + şort</small></p><button type="button" class="ft-button" id="ft-open-order">Sipariş ver</button></div>
         </div>
 
+        <dialog class="ft-order ft-logo" id="ft-logo" aria-labelledby="ft-logo-title">
+          <div class="ft-order__box">
+            <div class="ft-order__head"><button type="button" class="ft-back" id="ft-logo-back" aria-label="Tasarıma dön">${icon("m15 5-7 7 7 7")}</button><h2 id="ft-logo-title" tabindex="-1">Logo oluştur</h2></div>
+            <div class="ft-logo__body">
+              <div class="ft-logo__view" id="ft-logo-view" role="img" aria-label="Logonun önizlemesi"></div>
+              <div class="ft-order__scroll" id="ft-logo-scroll">
+                <div class="ft-switch" role="group" aria-label="Logo seçeneği"><button type="button" data-logo-mode="hazir" aria-pressed="true">Hazır şablon</button><button type="button" data-logo-mode="istek" aria-pressed="false">Tasarımcıya yaz</button></div>
+                <div id="ft-logo-make">
+                  <div class="ft-logo__name"><label><span>Takım ya da okul adı</span><input class="ft-input" id="ft-logo-name" data-crest-text="name" maxlength="34" autocomplete="off" enterkeyhint="done"></label><label><span>Yıl</span><input class="ft-input" id="ft-logo-year" data-crest-text="year" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="done" placeholder="–"></label></div>
+                  <h3>Şablon</h3>
+                  <div class="ft-row ft-cards" id="ft-logo-templates"></div>
+                  <h3>Sembol</h3>
+                  <div class="ft-row ft-cards ft-symbols" id="ft-logo-symbols"></div>
+                  <label class="ft-logo__letters" id="ft-logo-letters-row" hidden><span>Baş harfler</span><input class="ft-input" id="ft-logo-letters" data-crest-text="letters" maxlength="3" autocomplete="off" enterkeyhint="done"></label>
+                  <h3>Renk</h3>
+                  <div class="ft-row" id="ft-logo-colors"></div>
+                  <div class="ft-row ft-logo__own"><label class="ft-chip"><i></i><input type="color" id="ft-logo-main" data-crest-text="main">Ana renk</label><label class="ft-chip"><i></i><input type="color" id="ft-logo-second" data-crest-text="second">İkinci renk</label></div>
+                </div>
+                <div id="ft-logo-wish-box" hidden>
+                  <label class="ft-label" for="ft-logo-wish">Nasıl bir logo istiyorsun?</label>
+                  <textarea id="ft-logo-wish" rows="5" maxlength="400" placeholder="Takım adı, renkler, sembol, beğendiğin bir örnek…"></textarea>
+                  <p class="ft-hint">İsteğin siparişinle birlikte bize gelir, ayrıntıları WhatsApp'ta konuşuruz.</p>
+                </div>
+              </div>
+            </div>
+            <div class="ft-bar"><p class="ft-logo__issue" id="ft-logo-issue" role="status" hidden></p><button type="button" class="ft-button" id="ft-logo-add">Formaya ekle</button></div>
+          </div>
+        </dialog>
+
         <dialog class="ft-order" id="ft-order" aria-labelledby="ft-order-title">
           <div class="ft-order__box">
             <div class="ft-order__head"><button type="button" class="ft-back" id="ft-back" aria-label="Tasarıma dön">${icon("m15 5-7 7 7 7")}</button><h2 id="ft-order-title" tabindex="-1">Siparişin</h2></div>
@@ -1287,7 +1316,7 @@ const servicePages = [
           <li><strong>Desen:</strong> Branşını seç, sonra formanın desenini belirle.</li>
           <li><strong>Renk, Yaka, Logo, Yazı ve Şort:</strong> Formayı takımına göre kişiselleştir.</li>
           <li><strong>Sipariş ver:</strong> Adetleri gir, tasarımını WhatsApp üzerinden gönder.</li></ul>
-          <p>Yarım kalan tasarımın aynı cihazda saklanır; yüklediğin dosyaları geri döndüğünde yeniden eklemen gerekir.</p>`],
+          <p>Yarım kalan tasarımın aynı cihazda saklanır; sitede oluşturduğun logo da kalır, yüklediğin dosyaları geri döndüğünde yeniden eklemen gerekir.</p>`],
         ["Desen seçenekleri ne anlama gelir?", `<ul>
           <li><strong>Renkli:</strong> Ana rengini ve desen rengini istediğin gibi değiştirebileceğin sade ve geometrik desenlerdir.</li>
           <li><strong>Hazır desen:</strong> Rengi ve deseni hazır tasarımlardır. Logonu, takım adını, isim ve numaranı üzerine eklersin. Başka renkte istersen sipariş notuna yazabilirsin.</li>
@@ -1295,7 +1324,7 @@ const servicePages = [
         ["Formayı nasıl kişiselleştiririm?", `<ul>
           <li><strong>Renk:</strong> Formanın ana rengini ve desen rengini seç; listede yoksa kendi rengini belirle.</li>
           <li><strong>Yaka:</strong> Futbolda sıfır yaka, V yaka veya polo yaka seç. Hazır desenlerde yaka görseldeki gibidir.</li>
-          <li><strong>Logo:</strong> Göğüs logolarını, Türk bayrağını ve forma önü reklamını ekle. Logo dosyan yoksa reklamı yazı olarak girebilirsin.</li>
+          <li><strong>Logo:</strong> Göğüs logolarını, Türk bayrağını ve forma önü reklamını ekle. Takımının ya da okulunun logosu yoksa <strong>Logo oluştur</strong> ile hazır şablonlardan kendi logonu yap ya da isteğini tasarımcıya yaz.</li>
           <li><strong>Yazı:</strong> Sırttaki takım adını, yazı rengini, oyuncu ismi ve numara olup olmayacağını belirle.</li>
           <li><strong>Şort:</strong> Tek üst, şortlu veya çoraplı set seç; şort ve çorap rengini belirle.</li></ul>
           <p>Formaya Takım, Ön ve Arka görünümlerinden bakabilirsin. Boş bıraktığın logo ve yazılar formaya eklenmez.</p>`],
@@ -1494,7 +1523,7 @@ for (const service of servicePages) {
       description: service.description,
       pageClass: "service-page design-page",
       styles: [assetUrl("assets/css/forma-tasarim.css")],
-      scripts: ["forma-modeller", "logo-zemin", "forma-tasarim", "forma-onizleme"].map((name) => assetUrl(`assets/js/${name}.js`)),
+      scripts: ["forma-modeller", "logo-zemin", "logo-harfler", "logo-olustur", "forma-tasarim", "forma-onizleme"].map((name) => assetUrl(`assets/js/${name}.js`)),
       schemas,
       body: `
       ${designTool()}
