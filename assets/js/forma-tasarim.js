@@ -50,8 +50,8 @@
   if (typeof document === "undefined") { module.exports = { parsePlayers, repeatedNumbers }; return; }
 
   const form = document.querySelector("[data-order-form]");
-  const FM = window.FormaModeller, FK = window.FormaKutusu;
-  if (!form || !FM || !FK) return;
+  const FM = window.FormaModeller, FK = window.FormaKutusu, LO = window.LogoOlustur;
+  if (!form || !FM || !FK || !LO) return;
 
   const $ = (id) => document.getElementById(`ft-${id}`);
   const field = (name) => form.elements[name];
@@ -99,6 +99,7 @@
     sport: "futbol", collar: "Sıfır yaka", kind: "color", model: "FK-R-02", pattern: "", main: "#14254f", accent: "#d4af37",
     product: "takim", shorts: "", shortsLogo: true, shortsNumber: true, socks: "siyah",
     text: "#ffffff", club: "", sponsor: "", flag: false, names: true, numbers: true, ref: "", files: {}, looks: {},
+    crest: null, logoWish: "", // sitede oluşturulan logo (logo-olustur.js seçimleri) ya da tasarımcıya yazılan logo isteği
   });
   let design = newDesign(), applied = null, tool = "desen", colorTarget = "main", logoEdit = "";
   const history_ = [];
@@ -116,7 +117,15 @@
     if (!catalog.includes(base.ref)) base.ref = "";
     if (base.sport === "futbol") base.pattern = "";
     if (base.kind === "upload" || (base.kind === "catalog" && !base.ref) || (base.kind === "gallery" && !base.pattern)) base.kind = "color";
+    // Oluşturulan logo seçimlerinden yeniden çizilir; yüklenen dosyalar saklanmaz
+    if (LO.valid(base.crest)) base.files = { "logo-left": crestFile(base.crest) }; else base.crest = null;
     if (SPORTS[base.sport] && FM.isModel(base.model) && PRODUCTS[base.product] && (base.sport === "futbol" || patterns[base.sport].includes(base.pattern))) design = base;
+  }
+
+  // Oluşturulan logo, yüklenen bir dosya gibi sol göğse konur: yazıları eğriye çevrili vektör (SVG)
+  function crestFile(crest) {
+    const slug = LO.clean(crest.name).toLocaleLowerCase("tr-TR").replace(/[çğıöşüâîû]/g, (c) => "cgiosuaiu"["çğıöşüâîû".indexOf(c)]).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return new File([LO.svg(crest)], `${slug || "takim"}-logo.svg`, { type: "image/svg+xml" });
   }
 
   let noticeTimer;
@@ -251,11 +260,11 @@
         <div class="ft-palette" data-scroll>${swatches(FM.PALETTE, colorTarget)}<label class="ft-swatch ft-swatch--custom" title="Başka renk"><i></i><input type="color" data-custom-color aria-label="Başka renk seç" value="${design[colorTarget]}"></label></div>`;
     },
     yaka: () => `<div class="ft-row">${COLLARS.map((collar) => chip("collar", collar, collar, design.collar === collar)).join("")}</div>`,
-    logo: () => `<div class="ft-logos">${LOGOS.map(([name, label]) => {
+    logo: () => `<div class="ft-logos"><button type="button" class="ft-upload ft-make" data-make><svg viewBox="0 0 24 24" aria-hidden="true">${design.logoWish ? '<path d="m5 12 5 5 9-10"/>' : '<path d="M12 3 5 5.500v6c0 5 3.500 8 7 9.500 3.500-1.500 7-4.500 7-9.500v-6zM12 8.500v6M9 11.500h6"/>'}</svg><span>${design.logoWish ? "Logo isteğin" : design.crest ? "Logoyu düzenle" : "Logo<br>oluştur"}</span></button>${LOGOS.map(([name, label]) => {
       const file = design.files[name], info = file && form.formaLogo?.(name);
       if (!file) return `<div class="ft-upload"><label><b>+</b><span>${label}</span><input type="file" data-upload="${name}" ${ACCEPT}></label></div>`;
       const picture = info ? `<img src="${info.thumb}" alt="">` : thumb(file);
-      return `<div class="ft-upload ft-upload--full">${info ? `<button type="button" class="ft-logo-pick" data-logo="${name}" ${pressed(logoEdit === name)} aria-label="${label}: zemin ve renk seçenekleri">${picture}<span>${label}</span></button>` : `${picture}<span>${label}</span>`}<button type="button" class="ft-remove" data-remove="${name}" aria-label="${label}: kaldır">×</button></div>`;
+      return `<div class="ft-upload ft-upload--full">${info ? `<button type="button" class="ft-logo-pick" ${name === "logo-left" && design.crest ? `data-make aria-label="${label}: düzenle"` : `data-logo="${name}" ${pressed(logoEdit === name)} aria-label="${label}: zemin ve renk seçenekleri"`}>${picture}<span>${label}</span></button>` : `${picture}<span>${label}</span>`}<button type="button" class="ft-remove" data-remove="${name}" aria-label="${label}: kaldır">×</button></div>`;
     }).join("")}</div>
       ${logoOptions() || `<div class="ft-row">${toggle("flag", "Türk bayrağı")}<input class="ft-input" data-text="sponsor" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Reklam yazısı" placeholder="ya da reklam yazısı" value="${escape(design.sponsor)}"></div>`}`,
     yazi: () => `<div class="ft-row"><input class="ft-input" data-text="club" maxlength="24" autocomplete="off" enterkeyhint="done" aria-label="Sırttaki takım adı" placeholder="Takım adı" value="${escape(design.club)}"></div>
@@ -374,6 +383,7 @@
     if (!button) return;
     const { set, value, toggle: key, tool: name, viewPick, target, remove, index, logo, look, model } = button.dataset;
     if (name) openTool(name);
+    else if ("make" in button.dataset) openLogo();
     else if (logo !== undefined) { logoEdit = logo === logoEdit ? "" : logo; draw(); }
     else if (look) change({ looks: { ...design.looks, [logoEdit]: { ...logoLook(logoEdit), [look]: look === "color" ? value : Boolean(value) } } });
     else if (viewPick) setView(viewPick);
@@ -389,7 +399,7 @@
       const files = { ...design.files };
       const rest = remove === "design" ? files.design.filter((_, i) => i !== Number(index)) : [];
       if (rest.length) files.design = rest; else delete files[remove];
-      change({ files });
+      change({ files, ...(remove === "logo-left" && { crest: null }) });
     }
   });
   $("sport").addEventListener("change", (event) => changeSport(event.target.value));
@@ -424,12 +434,115 @@
         change({ files: { ...design.files, design: all.slice(0, MAX_DESIGNS) } });
       } else {
         logoEdit = name;
-        change({ files: { ...design.files, [name]: files[0] }, looks: { ...design.looks, [name]: {} } });
+        change({ files: { ...design.files, [name]: files[0] }, looks: { ...design.looks, [name]: {} }, ...(name === "logo-left" && { crest: null, logoWish: "" }) });
       }
     }
   });
   $("panel").addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.dataset.text) event.target.blur(); });
   $("panel").addEventListener("focusout", (event) => { if (event.target.dataset.text) setTimeout(draw, 0); });
+
+  // ---------------------------------------------------------------------------
+  // Logo oluştur penceresi: takım adını yazan müşteri hazır armalardan birini seçer (çizim: logo-olustur.js)
+  // ya da aklındakini tasarımcıya yazar. Seçimler "Formaya ekle"ye dokununca tasarıma geçer.
+  // ---------------------------------------------------------------------------
+  const CREST_COLORS = [["#14254f", "#d4af37"], ["#111111", "#d4af37"], ["#c8102e", "#ffffff"], ["#1f4fbf", "#ffffff"], ["#0f5132", "#ffffff"], ["#111111", "#ffffff"], ["#ffd400", "#111111"], ["#c8102e", "#ffd400"], ["#14254f", "#ffd400"], ["#6d1a2b", "#5aaee8"], ["#ff7a00", "#111111"], ["#5b2a86", "#ffffff"]];
+  let crest = null, logoWish = false, logoFrame = 0;
+  const crestShown = () => ({ ...crest, name: LO.clean(crest.name) || "Takım adı" });
+  const crestSvg = (spec) => LO.svg(spec).replace(/ width="\d+" height="\d+"/, ' aria-hidden="true"');
+  function drawLogo() {
+    const spec = crestShown(), letters = LO.clean(crest.letters).replace(/ /g, "") || LO.initials(spec.name);
+    $("logo-view").innerHTML = crestSvg(spec);
+    const card = (key, value, label, art) => `<button type="button" class="ft-card" data-crest="${key}" data-to="${value}" ${pressed(crest[key] === value)} aria-label="${label}" title="${label}">${art}</button>`;
+    const rows = {
+      "logo-templates": Object.entries(LO.TEMPLATES).map(([id, [label]]) => card("template", id, label, crestSvg({ ...spec, template: id }))).join(""),
+      // Topların yalnızca seçili branşınki gösterilir
+      "logo-symbols": [design.sport, ...Object.keys(LO.SYMBOLS).filter((id) => !SPORTS[id])].map((id) => card("symbol", id, LO.SYMBOLS[id][0], LO.symbolSvg(id, letters, "#ffffff", "#202a3a"))).join(""),
+      "logo-colors": [...(design.kind === "color" && !CREST_COLORS.some(([a, b]) => a === design.main && b === design.accent) ? [[design.main, design.accent]] : []), ...CREST_COLORS]
+        .map(([a, b]) => `<button type="button" class="ft-swatch" data-crest-main="${a}" data-crest-second="${b}" ${pressed(crest.main === a && crest.second === b)} aria-label="${FM.colorName(a)} ve ${FM.colorName(b)}" title="${FM.colorName(a)} / ${FM.colorName(b)}"><i style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></i></button>`).join(""),
+    };
+    for (const [id, html] of Object.entries(rows)) {
+      const row = $(id), left = row.scrollLeft, held = row.contains(document.activeElement) ? [...row.children].indexOf(document.activeElement) : -1;
+      row.innerHTML = html;
+      row.scrollLeft = left;
+      row.children[held]?.focus({ preventScroll: true });
+    }
+    $("logo-main").value = crest.main; $("logo-second").value = crest.second;
+    $("logo-main").previousElementSibling.style.background = crest.main; $("logo-second").previousElementSibling.style.background = crest.second;
+    $("logo-letters-row").hidden = crest.symbol !== "harf" && crest.template !== "kolej";
+    $("logo-letters").placeholder = LO.initials(spec.name);
+  }
+  function showLogoMode(wish) {
+    logoWish = wish;
+    form.querySelectorAll("[data-logo-mode]").forEach((button) => button.setAttribute("aria-pressed", String((button.dataset.logoMode === "istek") === wish)));
+    $("logo-make").hidden = wish; $("logo-view").hidden = wish; $("logo-wish-box").hidden = !wish;
+    $("logo-add").textContent = wish ? "İsteği ekle" : "Formaya ekle";
+    $("logo-issue").hidden = true;
+  }
+  function openLogo() {
+    const colors = design.kind === "color" ? { main: design.main, second: design.accent } : { main: CREST_COLORS[0][0], second: CREST_COLORS[0][1] };
+    crest = { template: "kalkan", symbol: design.sport, name: design.club, year: "", letters: "", ...colors, ...design.crest };
+    if (SPORTS[crest.symbol]) crest.symbol = design.sport;
+    for (const key of ["name", "year", "letters"]) $(`logo-${key}`).value = crest[key];
+    $("logo-wish").value = design.logoWish;
+    showLogoMode(Boolean(design.logoWish));
+    $("logo").showModal();
+    drawLogo();
+    $("logo-title").focus();
+    $("logo-scroll").scrollTop = 0;
+    for (const id of ["logo-templates", "logo-symbols"]) {
+      const row = $(id), on = row.querySelector('[aria-pressed="true"]');
+      row.scrollLeft = on ? on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 : 0;
+    }
+    history.pushState({ logo: true }, "");
+  }
+  function closeLogo() {
+    $("logo").close();
+    draw();
+    $("panel").querySelector(".ft-make")?.focus({ preventScroll: true });
+  }
+  $("logo-back").addEventListener("click", () => history.back());
+  $("logo").addEventListener("cancel", (event) => { event.preventDefault(); history.back(); });
+  $("logo").addEventListener("click", (event) => {
+    if (event.target === $("logo")) { history.back(); return; } // bilgisayarda pencerenin dışı
+    const { crest: key, to, crestMain, crestSecond, logoMode } = event.target.closest("button")?.dataset || {};
+    if (key) crest[key] = to;
+    else if (crestMain) Object.assign(crest, { main: crestMain, second: crestSecond });
+    else { if (logoMode) showLogoMode(logoMode === "istek"); return; }
+    drawLogo();
+  });
+  $("logo").addEventListener("input", (event) => {
+    const key = event.target.dataset.crestText;
+    if (!key) return;
+    if (key === "year") event.target.value = event.target.value.replace(/\D/g, "");
+    crest[key] = event.target.type === "color" ? event.target.value : upper(event.target.value);
+    $("logo-issue").hidden = true;
+    cancelAnimationFrame(logoFrame);
+    logoFrame = requestAnimationFrame(drawLogo);
+  });
+  $("logo").addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.matches("input")) event.target.blur(); });
+  $("logo-add").addEventListener("click", () => {
+    const wish = $("logo-wish").value.trim(), missing = logoWish ? !wish && !design.logoWish : !LO.clean(crest.name);
+    if (missing) {
+      $("logo-issue").textContent = logoWish ? "Nasıl bir logo istediğini kısaca yaz." : "Önce takım adını yaz.";
+      $("logo-issue").hidden = false;
+      $(logoWish ? "logo-wish" : "logo-name").focus();
+      return;
+    }
+    const files = { ...design.files };
+    if (logoWish) {
+      // İstek yazılınca sitede oluşturulmuş logo kalkar; müşterinin yüklediği dosya örnek olarak kalır
+      if (design.crest) delete files["logo-left"];
+      change({ logoWish: wish, crest: null, files });
+      if (wish) notify("Logo isteğin siparişine eklendi.");
+    } else {
+      const spec = { ...crest, name: LO.clean(crest.name) };
+      files["logo-left"] = crestFile(spec);
+      logoEdit = "";
+      change({ crest: spec, logoWish: "", files, looks: { ...design.looks, "logo-left": {} } });
+      if (photoOnly()) notify("Logon siparişe eklendi, modele biz yerleştiririz.");
+    }
+    history.back();
+  });
 
   // ---------------------------------------------------------------------------
   // Sipariş ekranı
@@ -585,7 +698,7 @@
     SPORTS[design.sport],
     design.kind === "color" && `${FM.colorName(design.main)} / ${FM.colorName(design.accent)}`,
     design.sport === "futbol" && (designed() ? COLLAR_OF[design.ref] : design.collar), design.club && `Takım adı: ${design.club}`, design.sponsor && !design.files.sponsor && `Reklam: ${design.sponsor}`,
-    ...LOGOS.filter(([name]) => design.files[name]).map(([, label]) => label), design.flag && "Türk bayrağı",
+    ...LOGOS.filter(([name]) => design.files[name]).map(([, label]) => label), design.flag && "Türk bayrağı", design.logoWish && "Logo tasarımı isteği",
   ].filter(Boolean).join(", ");
   function drawSummaryImage() {
     const target = $("summary-image"), g = target.getContext("2d"), size = target.width;
@@ -620,7 +733,7 @@
     $("open-order").focus({ preventScroll: true });
   }
   const back = () => history.back();
-  window.addEventListener("popstate", () => { if ($("order").open) closeOrder(); });
+  window.addEventListener("popstate", () => { if ($("order").open) closeOrder(); else if ($("logo").open) closeLogo(); });
   $("open-order").addEventListener("click", openOrder);
   $("back").addEventListener("click", back);
   $("edit").addEventListener("click", back);
@@ -643,6 +756,7 @@
   function buildMessage(saved) {
     const d = design, q = quote(), list = players(), yes = (on) => (on ? "Var" : "Yok");
     const logoNote = (name) => {
+      if (name === "logo-left" && d.crest) return `, sitede oluşturuldu: ${LO.TEMPLATES[d.crest.template][0]}, ${FM.colorName(d.crest.main)} / ${FM.colorName(d.crest.second)}`;
       const info = form.formaLogo?.(name), look = logoLook(name);
       if (!info) return "";
       if (info.kind === "busy") return ", zemini temizlenecek";
@@ -675,6 +789,7 @@
       "FORMA ÖNÜ",
       ...LOGOS.map(logoLine),
       "",
+      ...(d.logoWish ? ["LOGO TASARIMI İSTEĞİ", d.logoWish, ""] : []),
       "FORMA ARKASI",
       `Takım adı: ${d.club || "Yok"}`,
       `Numara: ${yes(d.numbers)}`,
@@ -735,6 +850,17 @@
   // Siparişle birlikte gidecek dosyalar. Orijinaller hiç değişmez; temizlenemeyen logo siparişi durdurmaz.
   // group: "acik" = müşterinin de gördüğü küçük forma görseli, "temiz" = zemini temizlenmiş logolar,
   // "gorsel" = tam boyutlu forma görseli, boş = yüklenen dosya. "acik" dışındakiler şifreyle açılır.
+  async function crestPng(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      img.src = url;
+      await img.decode();
+      const k = 2000 / Math.max(img.naturalWidth, img.naturalHeight), c = Object.assign(document.createElement("canvas"), { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((resolve) => c.toBlob(resolve, "image/png"));
+      return blob && new File([blob], file.name.replace(/\.svg$/, ".png"), { type: "image/png" });
+    } finally { URL.revokeObjectURL(url); }
+  }
   async function orderFiles() {
     const make = (work) => Promise.resolve(work).catch(() => null);
     const [preview, full] = [await make(form.formaPreview?.()), await make(form.formaPreview?.({ full: true }))];
@@ -742,6 +868,9 @@
     for (const [name, label] of LOGOS) {
       const file = await make(form.formaCleanLogo?.(name));
       const color = colorName(TEXT_COLORS, logoLook(name).color);
+      // Sitede oluşturulan logonun vektörü yanında, hemen kullanılabilecek PNG'si de gider
+      const png = name === "logo-left" && design.crest ? await make(crestPng(design.files[name])) : null;
+      if (png) cleaned.push({ label: `${label} (PNG)`, file: png, group: "temiz" });
       if (file) cleaned.push({ label: color ? `${label} (${color})` : label, file, group: "temiz" });
     }
     return [

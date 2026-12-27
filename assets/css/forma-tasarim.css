@@ -65,7 +65,7 @@ small.ft-hint { padding: 0; line-height: 1.4; flex: 1 1 11rem; }
 .ft-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .ft-swatch:focus-within { outline: 2px solid var(--ft-neon); outline-offset: -1px; border-radius: .5rem; }
 .ft-row .ft-swatch + .ft-swatch { margin-left: -.375rem; }
-.ft-logos { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding: 0 1rem; }
+.ft-logos { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; padding: 0 1rem; }
 .ft-upload { position: relative; display: grid; gap: .25rem; align-content: center; justify-items: center; height: 5.25rem; border-radius: .875rem; background: var(--ft-raise); font-size: .8125rem; font-weight: 700; line-height: 1.25; text-align: center; }
 .ft-upload label { display: grid; gap: .25rem; justify-items: center; }
 .ft-upload label::before { content: ""; position: absolute; inset: 0; cursor: pointer; }
@@ -177,6 +177,30 @@ label.ft-upload { cursor: pointer; }
 .ft-code { margin: 0; font-size: 1.125rem; }
 .ft-code strong { white-space: nowrap; }
 
+/* Logo oluştur: telefonda önizleme üstte sabit, seçenekler altında kayar; bilgisayarda yan yana */
+.ft .ft-make { box-shadow: inset 0 0 0 2px var(--ft-neon); font-size: .8125rem; font-weight: 800; line-height: 1.25; }
+.ft-make svg { color: var(--ft-neon); }
+.ft-panel:has(.ft-look) .ft-make svg { display: none; }
+.ft-logo__body { display: flex; flex-direction: column; min-height: 0; }
+.ft-logo__view { display: grid; flex: none; place-items: center; height: min(34svh, 17rem); margin: 0 1rem .875rem; padding: .875rem; border-radius: 1rem; background: radial-gradient(circle at 50% 42%, #fff, transparent 70%), #dfe2e7; }
+.ft .ft-logo__view svg, .ft-logo .ft-card svg { width: 100%; height: 100%; min-height: 0; stroke: none; }
+.ft-logo__body .ft-order__scroll { flex: 1; min-height: 0; }
+.ft-logo h3 { margin: 1.1rem 0 .5rem; font-size: 1rem; }
+.ft-logo__name { display: grid; grid-template-columns: 1fr 5.5rem; gap: .5rem; margin-top: 1rem; }
+.ft-logo__name span { display: block; margin-bottom: .35rem; font-size: .875rem; font-weight: 700; }
+.ft-logo .ft-order__scroll .ft-cards { margin: -.5rem; padding: .5rem; }
+.ft .ft-logo .ft-card { width: 5.25rem; height: 5.75rem; padding: .4rem; }
+.ft .ft-symbols .ft-card { width: 3.5rem; height: 3.5rem; background: var(--ft-raise); }
+.ft-logo .ft-card[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ft-bg), 0 0 0 6px var(--ft-neon); }
+.ft-logo__letters { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; font-size: .875rem; font-weight: 700; }
+.ft .ft-logo__letters .ft-input { flex: none; width: 6rem; text-align: center; }
+.ft-logo__own { margin-top: .5rem; }
+.ft-logo__own .ft-chip { position: relative; cursor: pointer; }
+.ft-logo__own input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.ft-logo__own .ft-chip:focus-within { outline: 2px solid var(--ft-neon); outline-offset: 2px; }
+.ft-logo .ft-bar { justify-content: flex-end; }
+.ft-logo__issue { color: #ffe3a3; font-weight: 700; }
+
 /* Bu sayfada araç ekranı kullanır: üst şerit ve alt çubuk gizli, çerez sorusu ince */
 .design-page .service-strip, .design-page .mobile-cta { display: none; }
 .design-page { padding-bottom: 0; }
@@ -211,6 +235,11 @@ html:has(.ft-order[open]) { overflow: hidden; }
   .ft-order__head { padding: .75rem .75rem .5rem; }
   .ft-order__scroll { padding-inline: 1.5rem; }
   .ft-order .ft-bar { padding-inline: 1.5rem; }
+  .ft-logo { width: 62rem; height: min(46rem, 92vh); }
+  .ft-logo__body { display: grid; grid-template-columns: 22rem minmax(0, 1fr); }
+  .ft-logo__body:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .ft-logo__view { height: auto; margin: 0 0 1.5rem 1.5rem; padding: 2rem; }
+  .ft-logo .ft-cards { gap: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ft-canvas, .ft-spot { transition: none; } }
 @media (max-width: 22.4rem) {

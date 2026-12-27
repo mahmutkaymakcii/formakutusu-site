@@ -999,6 +999,8 @@
       schedule();
       form.dispatchEvent(new CustomEvent("logo-ready", { detail: name }));
     });
+    // Kayıtlı taslaktan gelen logo bu dosya yüklenmeden önce yerleştirilmiş olabilir
+    if (el(name).files.length) el(name).dispatchEvent(new Event("change"));
   }
   // Özel üretimde desen yokken (ya da yüklenen desen kaldırılınca) forma desensiz beyazdır
   const plainPattern = () => {
